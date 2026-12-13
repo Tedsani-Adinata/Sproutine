@@ -1,0 +1,370 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #f3efe4;
+  --surface-card: #fffdf9;
+  --surface-card-subtle: #f5f1e6;
+  --surface-card-muted: #ebe6d8;
+  --surface-card-locked: #ece7da;
+  --surface-card-hover: #efeade;
+  --surface-header: rgba(243, 239, 228, 0.86);
+  --surface-meadow: #e4ede0;
+  --surface-empty-plot: rgba(255, 253, 249, 0.58);
+  --surface-done: #e0f0e3;
+  --surface-done-hover: #d5ead9;
+  --surface-input: #f1ece0;
+  --surface-input-focus: #fffdf9;
+  --surface-checkbox: #e4decb;
+  --surface-checkbox-hover: #d5e4d6;
+  --surface-secondary-btn: #eae4d5;
+  --surface-secondary-btn-hover: #dfd7c5;
+  --surface-progress-track: #ded8c7;
+  --surface-badge-stage: #ede8da;
+  --surface-badge-healthy: #dceedf;
+  --surface-badge-thirsty: #f8ebd0;
+  --surface-badge-wilted: #eae1d4;
+  --surface-danger-soft: #faeae8;
+  --surface-danger-card: #f8ecea;
+  --surface-selection: rgba(45, 100, 59, 0.18);
+  --ink-primary: #1f2e23;
+  --ink-secondary: #374a3c;
+  --ink-muted: #506255;
+  --ink-accent: #275c35;
+  --ink-healthy: #1d512a;
+  --ink-thirsty: #78480e;
+  --ink-wilted: #5b4431;
+  --ink-danger: #7f2822;
+  --ink-danger-heading: #5a221d;
+  --accent-leaf: #2d643b;
+  --accent-leaf-hover: #23502f;
+  --accent-danger: #a63a32;
+  --accent-danger-hover: #8a2e27;
+  --plant-shadow: #d5cbb5;
+  --heatmap-0: #e7e1d1;
+  --heatmap-1: #c3e0c5;
+  --heatmap-2: #85c28d;
+  --heatmap-3: #489958;
+  --heatmap-4: #246734;
+  --shadow-header: 0 4px 20px -10px rgba(31, 46, 35, 0.1);
+  --shadow-card: 0 2px 12px -3px rgba(31, 46, 35, 0.06), 0 1px 3px rgba(31, 46, 35, 0.04);
+  --shadow-card-hover:
+    0 12px 26px -10px rgba(31, 46, 35, 0.12), 0 2px 6px rgba(31, 46, 35, 0.05);
+  --shadow-meadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 14px -6px rgba(31, 46, 35, 0.06);
+  --shadow-modal:
+    0 24px 54px -12px rgba(24, 38, 28, 0.24), 0 8px 20px -6px rgba(24, 38, 28, 0.12);
+  --shadow-input: inset 0 1px 2px rgba(31, 46, 35, 0.06);
+  --shadow-pill-active: 0 2px 6px -1px rgba(45, 100, 59, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-canvas: #111813;
+    --surface-card: #1d2820;
+    --surface-card-subtle: #243228;
+    --surface-card-muted: #162019;
+    --surface-card-locked: #17211a;
+    --surface-card-hover: #2b3b2f;
+    --surface-header: rgba(17, 24, 19, 0.86);
+    --surface-meadow: #162219;
+    --surface-empty-plot: rgba(29, 40, 32, 0.6);
+    --surface-done: #1c3624;
+    --surface-done-hover: #22412c;
+    --surface-input: #141d16;
+    --surface-input-focus: #18231b;
+    --surface-checkbox: #17211a;
+    --surface-checkbox-hover: #213828;
+    --surface-secondary-btn: #27362b;
+    --surface-secondary-btn-hover: #314437;
+    --surface-progress-track: #26352a;
+    --surface-badge-stage: #28362c;
+    --surface-badge-healthy: #1d3c27;
+    --surface-badge-thirsty: #3a2e18;
+    --surface-badge-wilted: #332a22;
+    --surface-danger-soft: #351d1c;
+    --surface-danger-card: #281817;
+    --surface-selection: rgba(127, 208, 143, 0.24);
+    --ink-primary: #eef4ec;
+    --ink-secondary: #cdd9cc;
+    --ink-muted: #9eb2a2;
+    --ink-accent: #82d392;
+    --ink-healthy: #96e0a5;
+    --ink-thirsty: #f3c978;
+    --ink-wilted: #d9be9f;
+    --ink-danger: #f2a8a2;
+    --ink-danger-heading: #f7beb9;
+    --accent-leaf: #397c4a;
+    --accent-leaf-hover: #2f693e;
+    --accent-danger: #b8443b;
+    --accent-danger-hover: #99352e;
+    --plant-shadow: #0a100c;
+    --heatmap-0: #253228;
+    --heatmap-1: #244d30;
+    --heatmap-2: #317344;
+    --heatmap-3: #4aa161;
+    --heatmap-4: #79d28c;
+    --shadow-header: 0 6px 24px -8px rgba(0, 0, 0, 0.48);
+    --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.22);
+    --shadow-card-hover:
+      0 12px 28px -8px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.26);
+    --shadow-meadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 4px 18px -6px rgba(0, 0, 0, 0.32);
+    --shadow-modal:
+      0 28px 60px -12px rgba(0, 0, 0, 0.65), 0 8px 24px -6px rgba(0, 0, 0, 0.42);
+    --shadow-input: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-pill-active: 0 2px 8px -1px rgba(0, 0, 0, 0.36);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-canvas: #111813;
+  --surface-card: #1d2820;
+  --surface-card-subtle: #243228;
+  --surface-card-muted: #162019;
+  --surface-card-locked: #17211a;
+  --surface-card-hover: #2b3b2f;
+  --surface-header: rgba(17, 24, 19, 0.86);
+  --surface-meadow: #162219;
+  --surface-empty-plot: rgba(29, 40, 32, 0.6);
+  --surface-done: #1c3624;
+  --surface-done-hover: #22412c;
+  --surface-input: #141d16;
+  --surface-input-focus: #18231b;
+  --surface-checkbox: #17211a;
+  --surface-checkbox-hover: #213828;
+  --surface-secondary-btn: #27362b;
+  --surface-secondary-btn-hover: #314437;
+  --surface-progress-track: #26352a;
+  --surface-badge-stage: #28362c;
+  --surface-badge-healthy: #1d3c27;
+  --surface-badge-thirsty: #3a2e18;
+  --surface-badge-wilted: #332a22;
+  --surface-danger-soft: #351d1c;
+  --surface-danger-card: #281817;
+  --surface-selection: rgba(127, 208, 143, 0.24);
+  --ink-primary: #eef4ec;
+  --ink-secondary: #cdd9cc;
+  --ink-muted: #9eb2a2;
+  --ink-accent: #82d392;
+  --ink-healthy: #96e0a5;
+  --ink-thirsty: #f3c978;
+  --ink-wilted: #d9be9f;
+  --ink-danger: #f2a8a2;
+  --ink-danger-heading: #f7beb9;
+  --accent-leaf: #397c4a;
+  --accent-leaf-hover: #2f693e;
+  --accent-danger: #b8443b;
+  --accent-danger-hover: #99352e;
+  --plant-shadow: #0a100c;
+  --heatmap-0: #253228;
+  --heatmap-1: #244d30;
+  --heatmap-2: #317344;
+  --heatmap-3: #4aa161;
+  --heatmap-4: #79d28c;
+  --shadow-header: 0 6px 24px -8px rgba(0, 0, 0, 0.48);
+  --shadow-card: 0 4px 16px -4px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.22);
+  --shadow-card-hover:
+    0 12px 28px -8px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.26);
+  --shadow-meadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 4px 18px -6px rgba(0, 0, 0, 0.32);
+  --shadow-modal:
+    0 28px 60px -12px rgba(0, 0, 0, 0.65), 0 8px 24px -6px rgba(0, 0, 0, 0.42);
+  --shadow-input: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-pill-active: 0 2px 8px -1px rgba(0, 0, 0, 0.36);
+}
+
+body {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  caret-color: var(--accent-leaf);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+::selection {
+  background-color: var(--surface-selection);
+  color: var(--ink-primary);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Plant condition transforms (droop + desaturation without separate assets) */
+.plant-body {
+  transform-origin: 60px 88px;
+  transition:
+    transform 320ms ease,
+    filter 320ms ease;
+}
+
+.plant-body--healthy {
+  transform: rotate(0deg) scaleY(1);
+  filter: saturate(1);
+}
+
+.plant-body--thirsty {
+  transform: rotate(-7deg) scaleY(0.95);
+  filter: saturate(0.72) brightness(0.97);
+}
+
+.plant-body--wilted {
+  transform: rotate(-16deg) scaleY(0.88);
+  filter: saturate(0.42) brightness(0.92);
+}
+
+/* Watering, growth, and wilt recovery animations (< 800ms, non-blocking) */
+@keyframes plant-water-sway {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  30% {
+    transform: rotate(4deg) scale(1.03);
+  }
+  65% {
+    transform: rotate(-3deg) scale(1.02);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes water-drop-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(22px) scale(1);
+  }
+}
+
+@keyframes plant-level-up {
+  0% {
+    transform: scale(0.92);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  75% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes plant-recover-rise {
+  0% {
+    transform: rotate(-10deg) scaleY(0.92);
+    filter: saturate(0.6);
+  }
+  55% {
+    transform: rotate(4deg) scaleY(1.05);
+    filter: saturate(1.12);
+  }
+  80% {
+    transform: rotate(-1.5deg) scaleY(0.99);
+    filter: saturate(1.02);
+  }
+  100% {
+    transform: rotate(0deg) scaleY(1);
+    filter: saturate(1);
+  }
+}
+
+@keyframes sparkle-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes recovery-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  40% {
+    opacity: 0.7;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.plant-anim--watering {
+  transform-origin: 60px 88px;
+  animation: plant-water-sway 620ms ease-out;
+}
+
+.plant-anim--levelup {
+  transform-origin: 60px 88px;
+  animation: plant-level-up 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.plant-anim--recovering {
+  transform-origin: 60px 88px;
+  animation: plant-recover-rise 740ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.plant-water-droplets {
+  animation: water-drop-fall 600ms ease-out forwards;
+}
+
+.plant-sparkles {
+  transform-origin: 60px 44px;
+  animation: sparkle-burst 680ms ease-out forwards;
+}
+
+.plant-recovery-glow {
+  transform-origin: 60px 60px;
+  animation: recovery-halo 740ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .plant-body,
+  .plant-anim--watering,
+  .plant-anim--levelup,
+  .plant-anim--recovering,
+  .plant-water-droplets,
+  .plant-sparkles,
+  .plant-recovery-glow {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "description": "Shared write-rule test cases verified by both TypeScript (Vitest) and Rust (cargo test).",
+  "timezoneRolloverCases": [
+    {
+      "name": "before midnight Asia/Jakarta stays on previous date",
+      "instantIso": "2026-03-14T16:59:59Z",
+      "timezone": "Asia/Jakarta",
+      "expectedLocalDate": "2026-03-14"
+    },
+    {
+      "name": "at midnight Asia/Jakarta rolls over to next date",
+      "instantIso": "2026-03-14T17:00:00Z",
+      "timezone": "Asia/Jakarta",
+      "expectedLocalDate": "2026-03-15"
+    },
+    {
+      "name": "same UTC instant stays March 14 in UTC",
+      "instantIso": "2026-03-14T17:00:00Z",
+      "timezone": "UTC",
+      "expectedLocalDate": "2026-03-14"
+    },
+    {
+      "name": "new year midnight in Asia/Jakarta vs America/New_York",
+      "instantIso": "2025-12-31T17:00:00Z",
+      "timezone": "Asia/Jakarta",
+      "expectedLocalDate": "2026-01-01"
+    },
+    {
+      "name": "new year midnight in Jakarta is still Dec 31 in New York",
+      "instantIso": "2025-12-31T17:00:00Z",
+      "timezone": "America/New_York",
+      "expectedLocalDate": "2025-12-31"
+    },
+    {
+      "name": "leap day rollover in Asia/Jakarta",
+      "instantIso": "2024-02-28T17:00:00Z",
+      "timezone": "Asia/Jakarta",
+      "expectedLocalDate": "2024-02-29"
+    }
+  ],
+  "completionValidationCases": [
+    {
+      "name": "daily habit allows today",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-10",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "daily habit allows yesterday backfill",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-09",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "daily habit rejects two days ago",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-08",
+      "expectedOk": false,
+      "expectedCode": "OUTSIDE_BACKFILL_WINDOW"
+    },
+    {
+      "name": "daily habit rejects future date",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-11",
+      "expectedOk": false,
+      "expectedCode": "OUTSIDE_BACKFILL_WINDOW"
+    },
+    {
+      "name": "leap day yesterday backfill allowed on March 1 2024",
+      "schedule": { "type": "daily" },
+      "startDate": "2024-02-01",
+      "archived": false,
+      "today": "2024-03-01",
+      "date": "2024-02-29",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "Feb 28 rejected on March 1 of leap year 2024",
+      "schedule": { "type": "daily" },
+      "startDate": "2024-02-01",
+      "archived": false,
+      "today": "2024-03-01",
+      "date": "2024-02-28",
+      "expectedOk": false,
+      "expectedCode": "OUTSIDE_BACKFILL_WINDOW"
+    },
+    {
+      "name": "year boundary yesterday backfill allowed on Jan 1",
+      "schedule": { "type": "daily" },
+      "startDate": "2025-12-01",
+      "archived": false,
+      "today": "2026-01-01",
+      "date": "2025-12-31",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "weekday habit accepts scheduled Monday",
+      "schedule": { "type": "weekdays", "days": [1, 3, 5] },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-09",
+      "date": "2026-03-09",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "weekday habit rejects unscheduled Tuesday",
+      "schedule": { "type": "weekdays", "days": [1, 3, 5] },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-10",
+      "expectedOk": false,
+      "expectedCode": "NOT_SCHEDULED_DAY"
+    },
+    {
+      "name": "weekday habit allows yesterday backfill when yesterday was scheduled",
+      "schedule": { "type": "weekdays", "days": [1, 3, 5] },
+      "startDate": "2026-03-01",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-09",
+      "expectedOk": true,
+      "expectedCode": null
+    },
+    {
+      "name": "rejects yesterday when yesterday is before startDate",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-10",
+      "archived": false,
+      "today": "2026-03-10",
+      "date": "2026-03-09",
+      "expectedOk": false,
+      "expectedCode": "NOT_SCHEDULED_DAY"
+    },
+    {
+      "name": "rejects archived habit even for scheduled today",
+      "schedule": { "type": "daily" },
+      "startDate": "2026-03-01",
+      "archived": true,
+      "today": "2026-03-10",
+      "date": "2026-03-10",
+      "expectedOk": false,
+      "expectedCode": "ARCHIVED_HABIT"
+    }
+  ]
+}
