@@ -1,16 +1,8 @@
 import { z } from "zod";
-import type { PlantId, StoredData } from "@/lib/domain/types";
+import type { StoredData } from "@/lib/domain/types";
+import type { AccountUser } from "@/lib/application/ports/account-gateway";
+export type { AccountUser } from "@/lib/application/ports/account-gateway";
 import { completionSchema, habitSchema, plantIdSchema } from "./schema";
-
-export interface AccountUser {
-  id: string;
-  email: string;
-  timezone: string;
-  seenUnlocks: PlantId[];
-  isPublic: boolean;
-  publicSlug: string | null;
-  createdAt: string;
-}
 
 export class ApiRequestError extends Error {
   readonly status: number;

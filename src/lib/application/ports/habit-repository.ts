@@ -40,3 +40,7 @@ export interface HabitRepository {
   importJson(rawJson: string): Promise<StoredData>;
   resetAll(timezone: string): Promise<StoredData>;
 }
+
+export interface CloudHabitRepository extends HabitRepository {
+  clearCachedUser(): void;
+}

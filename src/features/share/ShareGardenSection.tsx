@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { useSproutine } from "@/features/habits/SproutineProvider";
 import { buildGardenCardPayload } from "@/features/share/garden-card";
 import { messages } from "@/lib/i18n/en";
-import { validatePublicSlug } from "@/lib/public-garden";
+import { validatePublicSlug } from "@/lib/domain/public-slug";
 
 export function ShareGardenSection() {
   const { data, today, accountMode, accountUser, updatePublicGarden } = useSproutine();

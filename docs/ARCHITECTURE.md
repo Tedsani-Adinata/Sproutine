@@ -15,15 +15,18 @@ src/
   components/          Reusable accessible UI primitives (Button, Modal, ConfirmDialog, AppShell, PwaRegistrar)
   features/
     garden/            Parametric <Plant /> SVG component and <Garden /> grid
-    habits/            SproutineProvider, DailyChecklist, HabitForm, OnboardingEmptyState
+    habits/            SproutineProvider composition, SproutineContextProvider, habit UI
     collection/        <PlantCollection /> catalog and <UnlockCelebrationModal />
     stats/             <StatsOverview /> and 12-month <ContributionHeatmap />
     reminders/         <ReminderWatcher /> and <ReminderSettingsSection />
     share/             <ShareGardenSection /> and next/og garden card renderer
   lib/
     application/
+      habit-session.ts  Account transition and local-data migration workflow
+      public-garden.ts  Public garden lookup use case and reader contract
       ports/
         habit-repository.ts  Async HabitRepository contract
+        account-gateway.ts    Account operations contract
     domain/            Pure TypeScript domain rules (no React, no IO, no Date.now())
       types.ts
       schedule.ts
@@ -32,6 +35,9 @@ src/
       condition.ts
       unlocks.ts
       stats.ts
+      public-slug.ts    Public garden slug validation
+    infrastructure/
+      public-garden.ts  Backend fetch and response parsing adapter
     storage/
       schema.ts        Zod schemas and schemaVersion migration pipeline
       local-repository.ts  localStorage implementation (guest/offline mode)
@@ -42,7 +48,7 @@ src/
     date.ts            Timezone-aware LocalDate utilities
     download.ts        Browser text/JSON file download helper
     reminders.ts       Pure reminder time evaluation & device-local storage
-    public-garden.ts   Public garden slug validation & backend fetch helper
+    public-garden.ts   Public garden composition facade and stable exports
   data/
     plants.ts          Static catalog of 8 species with unlock rules and SVG parameters
 shared/
@@ -84,7 +90,7 @@ tests/
    - **Retaining current plant on edit:** When editing an active habit, its existing `plantId` remains selectable even if a recent uncheck temporarily lowered global unlock stats below that species' threshold.
 
 3. **Storage & Resilience (`src/lib/storage/`):**
-   - UI uses the async `HabitRepository` contract in `src/lib/application/ports/habit-repository.ts` (`LocalHabitRepository` for guest/local mode; `ApiHabitRepository` when signed in).
+   - UI uses the async `HabitRepository` contract in `src/lib/application/ports/habit-repository.ts` (`LocalHabitRepository` for guest/local mode; `ApiHabitRepository` when signed in). `SproutineProvider` wires these adapters and the account client into `SproutineContextProvider`, which calls application-owned contracts.
    - Payloads carry `schemaVersion` and pass through `migrateStoredData` + strict Zod validation on load and JSON import.
    - Corrupted or incompatible `localStorage` data returns `{ status: "corrupted", error }` instead of crashing, surfacing a recovery banner in `AppShell` to download the raw payload or reset storage.
    - JSON import replaces local data in guest mode and merges idempotently via `POST /api/import` when signed in, always after validation and user confirmation.
@@ -94,7 +100,7 @@ tests/
    - `thirsty` and `wilted` states apply CSS droop transforms and desaturation filters rather than separate artwork, and every animation honors `prefers-reduced-motion`.
 
 5. **Single Source of "Today":**
-   - `SproutineProvider` derives `today: LocalDate` in one place using `toLocalDate(new Date(clockTick), settings.timezone)` (with `todayOverride` for component tests and native compatibility with Playwright's `page.clock`).
+   - `SproutineContextProvider` derives `today: LocalDate` in one place using `toLocalDate(new Date(clockTick), settings.timezone)` (with `todayOverride` for component tests and native compatibility with Playwright's `page.clock`).
 
 6. **Rust Backend & Cross-Language Contract (`backend/` & `shared/fixtures/`):**
    - **Same-origin API proxy:** `next.config.ts` rewrites `/api/:path*` to `BACKEND_API_URL` so `HttpOnly; SameSite=Lax` session cookies work without cross-site CORS or `localStorage` tokens.
