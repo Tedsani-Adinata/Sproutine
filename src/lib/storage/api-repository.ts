@@ -13,7 +13,7 @@ import type {
   HabitRepository,
   LoadDataResult,
   UpdateHabitInput,
-} from "./repository";
+} from "@/lib/application/ports/habit-repository";
 import {
   completionSchema,
   CURRENT_SCHEMA_VERSION,

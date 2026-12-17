@@ -7,7 +7,7 @@ import type {
   HabitRepository,
   LoadDataResult,
   UpdateHabitInput,
-} from "./repository";
+} from "@/lib/application/ports/habit-repository";
 import {
   createDefaultStoredData,
   createHabitInputSchema,

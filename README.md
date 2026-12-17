@@ -1,23 +1,25 @@
+<p align="center"><img src="public/icons/icon.svg" alt="Sproutine plant icon" width="88" /></p>
+
 # Sproutine
 
-Sproutine is a habit tracker that turns completed routines into a growing virtual garden. It works locally in the browser, with optional accounts and sync through a Rust API.
+**Build habits. Grow a garden.** Sproutine turns everyday check-ins into plants that grow with your consistency. Start privately in your browser; add an account when you want to sync across devices.
 
-## Features
+[![CI](https://github.com/Tedsani-Adinata/Sproutine/actions/workflows/ci.yml/badge.svg)](https://github.com/Tedsani-Adinata/Sproutine/actions/workflows/ci.yml)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-111827?logo=nextdotjs)
+![Rust API](https://img.shields.io/badge/API-Rust%20%2B%20Axum-9b5b42?logo=rust)
+![PWA](https://img.shields.io/badge/PWA-offline%20ready-2d7d46)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- Create daily or weekly habits, check in, and track streaks and progress.
-- Grow and collect plants, view statistics, and switch between light and dark themes.
-- Use the app offline as a PWA and set browser reminders while it is open.
-- Export habit data or a garden card. Account holders can share an optional public garden link.
+## What you can do
 
-## Tech stack
-
-- **Frontend:** Next.js, React, TypeScript, Tailwind CSS
-- **Backend:** Rust, Axum, SQLx, PostgreSQL
-- **Tests:** Vitest, Testing Library, Playwright, Cargo
+- Track daily or weekly habits, streaks, and a year of activity.
+- Grow eight collectible plants and see your garden change over time.
+- Use local mode offline, set reminders while the app is open, and export your data.
+- Optionally create an account to sync and share a public garden link.
 
 ## Run locally
 
-Requires Node.js 22+ and pnpm 12. The local browser mode does not require PostgreSQL or the backend.
+You need **Node.js 22+** and **pnpm 12**. Local mode works without a database or backend.
 
 ```bash
 pnpm install
@@ -26,51 +28,36 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Optional: accounts and sync
+### Optional account sync
 
-Install Rust and PostgreSQL 17, create a `sproutine` database, and copy the example configuration:
-
-```bash
-cp .env.example .env.local
-cp .env.example backend/.env
-```
-
-Adjust `DATABASE_URL` in `backend/.env` for your PostgreSQL instance. The frontend proxies `/api/*` to `BACKEND_API_URL` in `.env.local` (default: `http://127.0.0.1:8080`). Start the backend in a separate terminal; database migrations run on startup:
+Install Rust and PostgreSQL 17. Copy `.env.example` to `.env.local` and `backend/.env`, then set `DATABASE_URL` in `backend/.env` for your database. The frontend sends `/api/*` requests to `BACKEND_API_URL` (default `http://127.0.0.1:8080`). In another terminal:
 
 ```bash
 cd backend
 cargo run
 ```
 
-## Project structure
+The backend runs its database migrations at startup.
 
-```text
-src/app/          Pages and routes
-src/components/   Shared UI components
-src/features/     Habit, garden, statistics, reminder, and sharing features
-src/lib/          Domain rules, storage, and utilities
-src/data/         Plant catalog
-backend/          Rust API, migrations, and backend tests
-shared/           Fixtures shared by frontend and backend tests
-tests/e2e/        Browser tests
-public/           PWA assets and service worker
-docs/             Architecture documentation
-```
+## Project map
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for architectural boundaries.
+| Path                                           | Role                                               |
+| ---------------------------------------------- | -------------------------------------------------- |
+| `src/lib/domain/`                              | Pure habit, growth, streak, and unlock rules       |
+| `src/lib/application/ports/`                   | Repository contract used by the app                |
+| `src/lib/storage/`                             | Local and API repository adapters                  |
+| `src/app/`, `src/features/`, `src/components/` | Routes and interface                               |
+| `backend/`                                     | Rust API, PostgreSQL migrations, and backend tests |
+| `shared/fixtures/`, `tests/e2e/`               | Shared rules and browser tests                     |
 
-## Checks
+See [the architecture guide](docs/ARCHITECTURE.md) for the full design.
+
+## Verify
 
 ```bash
-pnpm format:check
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-Backend checks are in the [CI workflow](./.github/workflows/ci.yml). Integration tests require PostgreSQL.
+Run `cargo test` from `backend/` for Rust tests; database integration tests need PostgreSQL.
 
-## License
-
-[MIT](./LICENSE)
+[MIT licensed](LICENSE).

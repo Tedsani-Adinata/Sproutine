@@ -21,6 +21,9 @@ src/
     reminders/         <ReminderWatcher /> and <ReminderSettingsSection />
     share/             <ShareGardenSection /> and next/og garden card renderer
   lib/
+    application/
+      ports/
+        habit-repository.ts  Async HabitRepository contract
     domain/            Pure TypeScript domain rules (no React, no IO, no Date.now())
       types.ts
       schedule.ts
@@ -31,7 +34,6 @@ src/
       stats.ts
     storage/
       schema.ts        Zod schemas and schemaVersion migration pipeline
-      repository.ts    Async HabitRepository interface
       local-repository.ts  localStorage implementation (guest/offline mode)
       api-repository.ts    HTTP API implementation (/api/*) for cloud sync
       auth-client.ts       Typed cookie-authenticated auth & import client
@@ -82,7 +84,7 @@ tests/
    - **Retaining current plant on edit:** When editing an active habit, its existing `plantId` remains selectable even if a recent uncheck temporarily lowered global unlock stats below that species' threshold.
 
 3. **Storage & Resilience (`src/lib/storage/`):**
-   - UI interacts exclusively with the async `HabitRepository` interface (`LocalHabitRepository` for guest/local mode; `ApiHabitRepository` when signed in).
+   - UI uses the async `HabitRepository` contract in `src/lib/application/ports/habit-repository.ts` (`LocalHabitRepository` for guest/local mode; `ApiHabitRepository` when signed in).
    - Payloads carry `schemaVersion` and pass through `migrateStoredData` + strict Zod validation on load and JSON import.
    - Corrupted or incompatible `localStorage` data returns `{ status: "corrupted", error }` instead of crashing, surfacing a recovery banner in `AppShell` to download the raw payload or reset storage.
    - JSON import replaces local data in guest mode and merges idempotently via `POST /api/import` when signed in, always after validation and user confirmation.

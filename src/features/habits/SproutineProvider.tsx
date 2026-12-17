@@ -41,7 +41,7 @@ import type {
   LoadDataResult,
   StorageCorruptedErrorInfo,
   UpdateHabitInput,
-} from "@/lib/storage/repository";
+} from "@/lib/application/ports/habit-repository";
 import { createDefaultStoredData } from "@/lib/storage/schema";
 
 export type SyncStatus = "local" | "syncing" | "synced" | "error";
