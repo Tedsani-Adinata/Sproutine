@@ -46,9 +46,7 @@ pub async fn get_public_garden(
     let garden = lookup_public_garden(&reader, &raw_slug)
         .await
         .map_err(|error| match error {
-            PublicGardenLookupError::NotFound => {
-                ApiError::not_found("Public garden not found.")
-            }
+            PublicGardenLookupError::NotFound => ApiError::not_found("Public garden not found."),
             PublicGardenLookupError::Repository(error) => error.into(),
         })?;
 

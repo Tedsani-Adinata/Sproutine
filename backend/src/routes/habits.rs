@@ -2,17 +2,19 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use sqlx::types::Json as SqlxJson;
 use uuid::Uuid;
 
+use crate::application::habits::{
+    HabitUseCaseError, archive_habit as archive_habit_use_case,
+    create_habit as create_habit_use_case, list_habits as list_habits_use_case,
+    update_habit as update_habit_use_case,
+};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::models::{HabitDto, HabitRow};
+use crate::infrastructure::habits::PgHabitRepository;
+use crate::models::HabitDto;
 use crate::state::AppState;
-use crate::write_rules::{
-    Schedule, local_date_for_instant, parse_local_date, parse_timezone, validate_habit_name,
-    validate_plant_id, validate_schedule,
-};
+use crate::write_rules::Schedule;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,23 +43,23 @@ pub struct HabitResponse {
     pub habit: HabitDto,
 }
 
+fn map_habit_error<E: Into<ApiError>>(error: HabitUseCaseError<E>) -> ApiError {
+    match error {
+        HabitUseCaseError::Invalid(message) => ApiError::bad_request(message),
+        HabitUseCaseError::NotFound => ApiError::not_found("Habit not found."),
+        HabitUseCaseError::Repository(error) => error.into(),
+    }
+}
+
 pub async fn list_habits(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<HabitsListResponse>, ApiError> {
-    let rows: Vec<HabitRow> = sqlx::query_as(
-        "SELECT id, name, plant_id, schedule, start_date, archived_at, created_at
-         FROM habits
-         WHERE user_id = $1
-         ORDER BY created_at ASC, id ASC",
-    )
-    .bind(user.id)
-    .fetch_all(&state.db)
-    .await?;
-
-    Ok(Json(HabitsListResponse {
-        habits: rows.into_iter().map(HabitDto::from).collect(),
-    }))
+    let repo = PgHabitRepository::new(state.db.clone());
+    let habits = list_habits_use_case(&repo, user.id)
+        .await
+        .map_err(map_habit_error)?;
+    Ok(Json(HabitsListResponse { habits }))
 }
 
 pub async fn create_habit(
@@ -65,37 +67,21 @@ pub async fn create_habit(
     user: AuthUser,
     Json(payload): Json<CreateHabitRequest>,
 ) -> Result<(StatusCode, Json<HabitResponse>), ApiError> {
-    let name = validate_habit_name(&payload.name).map_err(ApiError::bad_request)?;
-    validate_plant_id(&payload.plant_id).map_err(ApiError::bad_request)?;
-    let schedule = validate_schedule(&payload.schedule).map_err(ApiError::bad_request)?;
-
-    let now = state.clock.now();
-    let user_tz = parse_timezone(&user.timezone).map_err(ApiError::bad_request)?;
-    let start_date = match payload.start_date.as_deref() {
-        Some(raw) => parse_local_date(raw).map_err(ApiError::bad_request)?,
-        None => local_date_for_instant(now, user_tz),
-    };
-    let id = Uuid::new_v4();
-
-    let row: HabitRow = sqlx::query_as(
-        "INSERT INTO habits (id, user_id, name, plant_id, schedule, start_date, archived_at, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NULL, $7)
-         RETURNING id, name, plant_id, schedule, start_date, archived_at, created_at",
+    let repo = PgHabitRepository::new(state.db.clone());
+    let habit = create_habit_use_case(
+        &repo,
+        user.id,
+        &user.timezone,
+        || state.clock.now(),
+        &payload.name,
+        &payload.plant_id,
+        &payload.schedule,
+        payload.start_date.as_deref(),
     )
-    .bind(id)
-    .bind(user.id)
-    .bind(&name)
-    .bind(&payload.plant_id)
-    .bind(SqlxJson(schedule))
-    .bind(start_date)
-    .bind(now)
-    .fetch_one(&state.db)
-    .await?;
+    .await
+    .map_err(map_habit_error)?;
 
-    Ok((
-        StatusCode::CREATED,
-        Json(HabitResponse { habit: row.into() }),
-    ))
+    Ok((StatusCode::CREATED, Json(HabitResponse { habit })))
 }
 
 pub async fn update_habit(
@@ -104,50 +90,19 @@ pub async fn update_habit(
     Path(habit_id): Path<Uuid>,
     Json(payload): Json<UpdateHabitRequest>,
 ) -> Result<Json<HabitResponse>, ApiError> {
-    let patch_name = match payload.name {
-        Some(ref raw) => Some(validate_habit_name(raw).map_err(ApiError::bad_request)?),
-        None => None,
-    };
-    let patch_plant_id = match payload.plant_id {
-        Some(ref plant_id) => {
-            validate_plant_id(plant_id).map_err(ApiError::bad_request)?;
-            Some(plant_id.clone())
-        }
-        None => None,
-    };
-    let patch_schedule = match payload.schedule {
-        Some(ref schedule) => Some(SqlxJson(
-            validate_schedule(schedule).map_err(ApiError::bad_request)?,
-        )),
-        None => None,
-    };
-
-    let mut tx = state.db.begin().await?;
-    let updated: Option<HabitRow> = sqlx::query_as(
-        "UPDATE habits
-         SET name = COALESCE($1, name),
-             plant_id = COALESCE($2, plant_id),
-             schedule = COALESCE($3, schedule)
-         WHERE id = $4 AND user_id = $5
-         RETURNING id, name, plant_id, schedule, start_date, archived_at, created_at",
+    let repo = PgHabitRepository::new(state.db.clone());
+    let habit = update_habit_use_case(
+        &repo,
+        user.id,
+        habit_id,
+        payload.name,
+        payload.plant_id,
+        payload.schedule,
     )
-    .bind(patch_name)
-    .bind(patch_plant_id)
-    .bind(patch_schedule)
-    .bind(habit_id)
-    .bind(user.id)
-    .fetch_optional(&mut *tx)
-    .await?;
+    .await
+    .map_err(map_habit_error)?;
 
-    let Some(updated) = updated else {
-        return Err(ApiError::not_found("Habit not found."));
-    };
-
-    tx.commit().await?;
-
-    Ok(Json(HabitResponse {
-        habit: updated.into(),
-    }))
+    Ok(Json(HabitResponse { habit }))
 }
 
 pub async fn archive_habit(
@@ -156,24 +111,10 @@ pub async fn archive_habit(
     Path(habit_id): Path<Uuid>,
 ) -> Result<Json<HabitResponse>, ApiError> {
     let now = state.clock.now();
+    let repo = PgHabitRepository::new(state.db.clone());
+    let habit = archive_habit_use_case(&repo, user.id, habit_id, now)
+        .await
+        .map_err(map_habit_error)?;
 
-    let updated: Option<HabitRow> = sqlx::query_as(
-        "UPDATE habits
-         SET archived_at = COALESCE(archived_at, $1)
-         WHERE id = $2 AND user_id = $3
-         RETURNING id, name, plant_id, schedule, start_date, archived_at, created_at",
-    )
-    .bind(now)
-    .bind(habit_id)
-    .bind(user.id)
-    .fetch_optional(&state.db)
-    .await?;
-
-    let Some(updated) = updated else {
-        return Err(ApiError::not_found("Habit not found."));
-    };
-
-    Ok(Json(HabitResponse {
-        habit: updated.into(),
-    }))
+    Ok(Json(HabitResponse { habit }))
 }
