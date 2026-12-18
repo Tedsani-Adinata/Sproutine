@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use crate::models::{CompletionDto, HabitDto};
 use crate::write_rules::validate_public_slug;
 
@@ -8,13 +10,13 @@ pub struct PublicGardenSnapshot {
     pub completions: Vec<CompletionDto>,
 }
 
-pub trait PublicGardenReader {
+pub trait PublicGardenReader: Sync {
     type Error;
 
-    async fn read_public_garden(
+    fn read_public_garden(
         &self,
         normalized_slug: &str,
-    ) -> Result<Option<PublicGardenSnapshot>, Self::Error>;
+    ) -> impl Future<Output = Result<Option<PublicGardenSnapshot>, Self::Error>> + Send;
 }
 
 pub enum PublicGardenLookupError<E> {
@@ -36,13 +38,13 @@ pub async fn lookup_public_garden<R: PublicGardenReader>(
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
     use std::convert::Infallible;
+    use std::sync::Mutex;
 
     use super::*;
 
     struct Reader {
-        calls: RefCell<Vec<String>>,
+        calls: Mutex<Vec<String>>,
         found: bool,
     }
 
@@ -53,7 +55,7 @@ mod tests {
             &self,
             normalized_slug: &str,
         ) -> Result<Option<PublicGardenSnapshot>, Self::Error> {
-            self.calls.borrow_mut().push(normalized_slug.to_string());
+            self.calls.lock().unwrap().push(normalized_slug.to_string());
             Ok(self.found.then(|| PublicGardenSnapshot {
                 slug: normalized_slug.to_string(),
                 timezone: "UTC".to_string(),
@@ -66,28 +68,28 @@ mod tests {
     #[tokio::test]
     async fn validates_and_normalizes_before_reading() {
         let reader = Reader {
-            calls: RefCell::new(vec![]),
+            calls: Mutex::new(vec![]),
             found: true,
         };
 
         let found = lookup_public_garden(&reader, "  My-Garden  ").await;
         assert!(matches!(found, Ok(PublicGardenSnapshot { .. })));
-        assert_eq!(&*reader.calls.borrow(), &["my-garden"]);
+        assert_eq!(&*reader.calls.lock().unwrap(), &["my-garden"]);
 
         let invalid = lookup_public_garden(&reader, "admin").await;
         assert!(matches!(invalid, Err(PublicGardenLookupError::NotFound)));
-        assert_eq!(reader.calls.borrow().len(), 1);
+        assert_eq!(reader.calls.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]
     async fn missing_garden_is_not_found() {
         let reader = Reader {
-            calls: RefCell::new(vec![]),
+            calls: Mutex::new(vec![]),
             found: false,
         };
 
         let result = lookup_public_garden(&reader, "available-slug").await;
         assert!(matches!(result, Err(PublicGardenLookupError::NotFound)));
-        assert_eq!(&*reader.calls.borrow(), &["available-slug"]);
+        assert_eq!(&*reader.calls.lock().unwrap(), &["available-slug"]);
     }
 }

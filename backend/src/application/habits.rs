@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use uuid::Uuid;
 
@@ -23,23 +25,30 @@ pub struct HabitPatch {
     pub schedule: Option<Schedule>,
 }
 
-pub trait HabitRepository {
+pub struct CreateHabitCommand {
+    pub name: String,
+    pub plant_id: String,
+    pub schedule: Schedule,
+    pub start_date: Option<String>,
+}
+
+pub trait HabitRepository: Sync {
     type Error;
 
-    async fn list(&self, user_id: Uuid) -> Result<Vec<HabitDto>, Self::Error>;
-    async fn insert(&self, habit: NewHabit) -> Result<HabitDto, Self::Error>;
-    async fn update(
+    fn list(&self, user_id: Uuid) -> impl Future<Output = Result<Vec<HabitDto>, Self::Error>> + Send;
+    fn insert(&self, habit: NewHabit) -> impl Future<Output = Result<HabitDto, Self::Error>> + Send;
+    fn update(
         &self,
         user_id: Uuid,
         habit_id: Uuid,
         patch: HabitPatch,
-    ) -> Result<Option<HabitDto>, Self::Error>;
-    async fn archive(
+    ) -> impl Future<Output = Result<Option<HabitDto>, Self::Error>> + Send;
+    fn archive(
         &self,
         user_id: Uuid,
         habit_id: Uuid,
         now: DateTime<Utc>,
-    ) -> Result<Option<HabitDto>, Self::Error>;
+    ) -> impl Future<Output = Result<Option<HabitDto>, Self::Error>> + Send;
 }
 
 pub enum HabitUseCaseError<E> {
@@ -62,17 +71,14 @@ pub async fn create_habit<R: HabitRepository>(
     user_id: Uuid,
     user_timezone: &str,
     now: impl FnOnce() -> DateTime<Utc>,
-    name: &str,
-    plant_id: &str,
-    schedule: &Schedule,
-    raw_start_date: Option<&str>,
+    command: CreateHabitCommand,
 ) -> Result<HabitDto, HabitUseCaseError<R::Error>> {
-    let name = validate_habit_name(name).map_err(HabitUseCaseError::Invalid)?;
-    validate_plant_id(plant_id).map_err(HabitUseCaseError::Invalid)?;
-    let schedule = validate_schedule(schedule).map_err(HabitUseCaseError::Invalid)?;
+    let name = validate_habit_name(&command.name).map_err(HabitUseCaseError::Invalid)?;
+    validate_plant_id(&command.plant_id).map_err(HabitUseCaseError::Invalid)?;
+    let schedule = validate_schedule(&command.schedule).map_err(HabitUseCaseError::Invalid)?;
     let now = now();
     let user_tz = parse_timezone(user_timezone).map_err(HabitUseCaseError::Invalid)?;
-    let start_date = match raw_start_date {
+    let start_date = match command.start_date.as_deref() {
         Some(raw) => parse_local_date(raw).map_err(HabitUseCaseError::Invalid)?,
         None => local_date_for_instant(now, user_tz),
     };
@@ -81,7 +87,7 @@ pub async fn create_habit<R: HabitRepository>(
         id: Uuid::new_v4(),
         user_id,
         name,
-        plant_id: plant_id.to_string(),
+        plant_id: command.plant_id,
         schedule,
         start_date,
         now,

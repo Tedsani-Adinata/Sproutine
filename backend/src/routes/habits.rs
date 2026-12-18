@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::application::habits::{
-    HabitUseCaseError, archive_habit as archive_habit_use_case,
+    CreateHabitCommand, HabitUseCaseError, archive_habit as archive_habit_use_case,
     create_habit as create_habit_use_case, list_habits as list_habits_use_case,
     update_habit as update_habit_use_case,
 };
@@ -73,10 +73,12 @@ pub async fn create_habit(
         user.id,
         &user.timezone,
         || state.clock.now(),
-        &payload.name,
-        &payload.plant_id,
-        &payload.schedule,
-        payload.start_date.as_deref(),
+        CreateHabitCommand {
+            name: payload.name,
+            plant_id: payload.plant_id,
+            schedule: payload.schedule,
+            start_date: payload.start_date,
+        },
     )
     .await
     .map_err(map_habit_error)?;
