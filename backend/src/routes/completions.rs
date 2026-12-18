@@ -10,7 +10,6 @@ use crate::application::completions::{
 };
 use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::infrastructure::completions::PgCompletionRepository;
 use crate::models::CompletionDto;
 use crate::state::AppState;
 
@@ -44,7 +43,7 @@ pub async fn list_completions(
     user: AuthUser,
     Query(query): Query<CompletionsQuery>,
 ) -> Result<Json<CompletionsListResponse>, ApiError> {
-    let repo = PgCompletionRepository::new(state.db.clone());
+    let repo = state.completion_repository();
     let completions =
         list_completions_use_case(&repo, user.id, query.from.as_deref(), query.to.as_deref())
             .await
@@ -57,7 +56,7 @@ pub async fn put_completion(
     user: AuthUser,
     Path((habit_id, raw_date)): Path<(Uuid, String)>,
 ) -> Result<Json<CompletionResponse>, ApiError> {
-    let repo = PgCompletionRepository::new(state.db.clone());
+    let repo = state.completion_repository();
     let result = mutate_completion(
         &repo,
         user.id,
@@ -81,7 +80,7 @@ pub async fn delete_completion(
     user: AuthUser,
     Path((habit_id, raw_date)): Path<(Uuid, String)>,
 ) -> Result<StatusCode, ApiError> {
-    let repo = PgCompletionRepository::new(state.db.clone());
+    let repo = state.completion_repository();
     mutate_completion(
         &repo,
         user.id,

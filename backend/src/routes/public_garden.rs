@@ -6,7 +6,6 @@ use serde::Serialize;
 use crate::application::public_garden::{PublicGardenLookupError, lookup_public_garden};
 use crate::auth::PeerIp;
 use crate::error::ApiError;
-use crate::infrastructure::public_garden::PgPublicGardenReader;
 use crate::models::{CompletionDto, HabitDto};
 use crate::routes::auth::rate_limit_key;
 use crate::state::AppState;
@@ -42,7 +41,7 @@ pub async fn get_public_garden(
         return Err(ApiError::too_many_requests(retry_after));
     }
 
-    let reader = PgPublicGardenReader::new(state.db.clone());
+    let reader = state.public_garden_reader();
     let garden = lookup_public_garden(&reader, &raw_slug)
         .await
         .map_err(|error| match error {

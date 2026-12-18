@@ -11,7 +11,6 @@ use crate::application::habits::{
 };
 use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::infrastructure::habits::PgHabitRepository;
 use crate::models::HabitDto;
 use crate::state::AppState;
 use crate::write_rules::Schedule;
@@ -55,7 +54,7 @@ pub async fn list_habits(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<HabitsListResponse>, ApiError> {
-    let repo = PgHabitRepository::new(state.db.clone());
+    let repo = state.habit_repository();
     let habits = list_habits_use_case(&repo, user.id)
         .await
         .map_err(map_habit_error)?;
@@ -67,7 +66,7 @@ pub async fn create_habit(
     user: AuthUser,
     Json(payload): Json<CreateHabitRequest>,
 ) -> Result<(StatusCode, Json<HabitResponse>), ApiError> {
-    let repo = PgHabitRepository::new(state.db.clone());
+    let repo = state.habit_repository();
     let habit = create_habit_use_case(
         &repo,
         user.id,
@@ -92,7 +91,7 @@ pub async fn update_habit(
     Path(habit_id): Path<Uuid>,
     Json(payload): Json<UpdateHabitRequest>,
 ) -> Result<Json<HabitResponse>, ApiError> {
-    let repo = PgHabitRepository::new(state.db.clone());
+    let repo = state.habit_repository();
     let habit = update_habit_use_case(
         &repo,
         user.id,
@@ -113,7 +112,7 @@ pub async fn archive_habit(
     Path(habit_id): Path<Uuid>,
 ) -> Result<Json<HabitResponse>, ApiError> {
     let now = state.clock.now();
-    let repo = PgHabitRepository::new(state.db.clone());
+    let repo = state.habit_repository();
     let habit = archive_habit_use_case(&repo, user.id, habit_id, now)
         .await
         .map_err(map_habit_error)?;

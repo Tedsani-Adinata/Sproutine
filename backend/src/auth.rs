@@ -121,7 +121,7 @@ where
 
 pub async fn prune_expired_sessions(state: &AppState) -> Result<(), ApiError> {
     let now = state.clock.now();
-    session::prune_expired_sessions(&state.db, now).await?;
+    state.prune_expired_sessions(now).await?;
     Ok(())
 }
 
@@ -156,7 +156,7 @@ impl FromRequestParts<AppState> for AuthUser {
         let token_hash = hash_session_token(token);
         let now = state.clock.now();
 
-        let Some(user) = session::find_authenticated_user(&state.db, &token_hash, now).await? else {
+        let Some(user) = state.find_authenticated_user(&token_hash, now).await? else {
             return Err(ApiError::unauthorized("Session expired or invalid."));
         };
         Ok(user)

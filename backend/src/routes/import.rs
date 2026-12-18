@@ -5,7 +5,6 @@ use serde::Serialize;
 use crate::application::import::{ImportUseCaseError, import_local_data as import_use_case};
 use crate::auth::AuthUser;
 use crate::error::ApiError;
-use crate::infrastructure::import::PgImportRepository;
 use crate::models::{CompletionDto, HabitDto, UserDto};
 use crate::state::AppState;
 
@@ -28,7 +27,7 @@ pub async fn import_local_data(
     user: AuthUser,
     Json(payload): Json<ImportRequest>,
 ) -> Result<Json<ImportResponse>, ApiError> {
-    let repo = PgImportRepository::new(state.db.clone());
+    let repo = state.import_repository();
     let result = import_use_case(&repo, user.id, payload)
         .await
         .map_err(|error| match error {

@@ -7,18 +7,14 @@ use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::application::auth::{
-    UpdateAccountError, UpdateAccountUseCaseError, update_account,
-};
+use crate::application::auth::{UpdateAccountError, UpdateAccountUseCaseError, update_account};
 use crate::auth::{
     AuthUser, PeerIp, SESSION_COOKIE_NAME, build_clear_session_cookie, build_session_cookie,
-    create_session, hash_password, hash_session_token,
-    is_password_within_login_limit, normalize_and_validate_email, prune_expired_sessions,
-    validate_password, verify_dummy_password, verify_password,
+    create_session, hash_password, hash_session_token, is_password_within_login_limit,
+    normalize_and_validate_email, prune_expired_sessions, validate_password, verify_dummy_password,
+    verify_password,
 };
 use crate::error::ApiError;
-use crate::infrastructure::account::PgAccountRepository;
-use crate::infrastructure::session;
 use crate::models::UserDto;
 use crate::state::AppState;
 use crate::write_rules::parse_timezone;
@@ -108,7 +104,7 @@ pub async fn register(
     let user_id = Uuid::new_v4();
     let now = state.clock.now();
 
-    let repo = PgAccountRepository::new(state.db.clone());
+    let repo = state.account_repository();
     let raw_token = match repo
         .register(
             user_id,
@@ -122,14 +118,14 @@ pub async fn register(
     {
         Ok(token) => token,
         Err(err) => {
-        if let sqlx::Error::Database(ref db_err) = err
-            && db_err.code().as_deref() == Some("23505")
-        {
-            return Err(ApiError::conflict(
-                "An account with this email already exists.",
-            ));
-        }
-        return Err(err.into());
+            if let sqlx::Error::Database(ref db_err) = err
+                && db_err.code().as_deref() == Some("23505")
+            {
+                return Err(ApiError::conflict(
+                    "An account with this email already exists.",
+                ));
+            }
+            return Err(err.into());
         }
     };
 
@@ -182,7 +178,7 @@ pub async fn login(
         return Err(ApiError::too_many_requests(retry_after));
     }
 
-    let repo = PgAccountRepository::new(state.db.clone());
+    let repo = state.account_repository();
     let Some(account) = repo.find_login_account(&email).await? else {
         verify_dummy_password(payload.password).await?;
         return Err(ApiError::unauthorized("Invalid email or password."));
@@ -208,7 +204,7 @@ pub async fn logout(
         let token = cookie.value();
         if !token.is_empty() {
             let token_hash = hash_session_token(token);
-            session::delete_session(&state.db, &token_hash).await?;
+            state.delete_session(&token_hash).await?;
         }
     }
 
@@ -225,7 +221,7 @@ pub async fn update_me(
     user: AuthUser,
     Json(payload): Json<UpdateMeRequest>,
 ) -> Result<Json<UserResponse>, ApiError> {
-    let repo = PgAccountRepository::new(state.db.clone());
+    let repo = state.account_repository();
     let updated = update_account(&repo, user.id, payload)
         .await
         .map_err(|error| match error {
@@ -237,9 +233,9 @@ pub async fn update_me(
                 UpdateAccountError::SlugConflict => {
                     ApiError::conflict("This public garden URL slug is already taken.")
                 }
-                UpdateAccountError::SlugAllocationFailed => ApiError::Internal(
-                    "Failed to allocate a unique public garden slug.".into(),
-                ),
+                UpdateAccountError::SlugAllocationFailed => {
+                    ApiError::Internal("Failed to allocate a unique public garden slug.".into())
+                }
                 UpdateAccountError::Storage(error) => error.into(),
             },
         })?;

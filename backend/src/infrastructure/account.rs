@@ -159,7 +159,9 @@ impl AccountRepository for PgAccountRepository {
                     return Ok(UserDto {
                         id: row.try_get("id").map_err(UpdateAccountError::Storage)?,
                         email: row.try_get("email").map_err(UpdateAccountError::Storage)?,
-                        timezone: row.try_get("timezone").map_err(UpdateAccountError::Storage)?,
+                        timezone: row
+                            .try_get("timezone")
+                            .map_err(UpdateAccountError::Storage)?,
                         seen_unlocks: row
                             .try_get("seen_unlocks")
                             .map_err(UpdateAccountError::Storage)?,
