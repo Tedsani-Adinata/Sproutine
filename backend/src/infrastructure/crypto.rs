@@ -7,6 +7,38 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
 
+use crate::application::auth::AuthCrypto;
+
+pub struct ArgonAuthCrypto;
+
+impl AuthCrypto for ArgonAuthCrypto {
+    type Error = CryptoError;
+
+    async fn hash_password(&self, password: String) -> Result<String, Self::Error> {
+        hash_password(password).await
+    }
+
+    async fn verify_password(
+        &self,
+        password: String,
+        password_hash: String,
+    ) -> Result<bool, Self::Error> {
+        verify_password(password, password_hash).await
+    }
+
+    async fn verify_dummy_password(&self, password: String) -> Result<(), Self::Error> {
+        verify_dummy_password(password).await
+    }
+
+    fn generate_session_token(&self) -> String {
+        generate_session_token()
+    }
+
+    fn hash_session_token(&self, token: &str) -> String {
+        hash_session_token(token)
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct CryptoError(String);

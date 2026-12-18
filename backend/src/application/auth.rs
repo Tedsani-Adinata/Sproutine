@@ -5,6 +5,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::application::models::UserDto;
+use crate::application::session::{SessionStore, issue_session};
 use crate::domain::write_rules::{parse_timezone, validate_plant_id, validate_public_slug};
 
 pub const MIN_PASSWORD_LEN: usize = 8;
@@ -114,6 +115,73 @@ pub struct LoginAccount {
     pub user: UserDto,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisterRequest {
+    pub email: String,
+    pub password: String,
+    pub timezone: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+}
+
+pub struct Registration {
+    pub user_id: Uuid,
+    pub email: String,
+    pub password_hash: String,
+    pub timezone: String,
+    pub now: DateTime<Utc>,
+    pub session_ttl_days: i64,
+}
+
+pub struct AuthenticatedAccount {
+    pub user: UserDto,
+    pub token: String,
+}
+
+pub trait AuthCrypto: Sync {
+    type Error;
+
+    fn hash_password(
+        &self,
+        password: String,
+    ) -> impl Future<Output = Result<String, Self::Error>> + Send;
+    fn verify_password(
+        &self,
+        password: String,
+        password_hash: String,
+    ) -> impl Future<Output = Result<bool, Self::Error>> + Send;
+    fn verify_dummy_password(
+        &self,
+        password: String,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+    fn generate_session_token(&self) -> String;
+    fn hash_session_token(&self, token: &str) -> String;
+}
+
+pub struct AuthServices<'a, R, C, S, N> {
+    pub accounts: &'a R,
+    pub crypto: &'a C,
+    pub sessions: &'a S,
+    pub now: N,
+    pub session_ttl_days: i64,
+}
+
+pub enum AuthUseCaseError<DbE, CryptoE, SessionE> {
+    Invalid(&'static str),
+    Unauthorized,
+    RateLimited(u64),
+    EmailConflict,
+    Repository(DbE),
+    Crypto(CryptoE),
+    Session(SessionE),
+}
+
 pub enum RegisterAccountError<E> {
     EmailConflict,
     Storage(E),
@@ -140,11 +208,142 @@ pub enum UpdateAccountError<E> {
 pub trait AccountRepository: Sync {
     type Error;
 
+    fn register(
+        &self,
+        input: Registration,
+    ) -> impl Future<Output = Result<String, RegisterAccountError<Self::Error>>> + Send;
+    fn find_login_account(
+        &self,
+        email: &str,
+    ) -> impl Future<Output = Result<Option<LoginAccount>, Self::Error>> + Send;
+
     fn update_account(
         &self,
         user_id: Uuid,
         patch: UpdateAccountPatch,
     ) -> impl Future<Output = Result<UserDto, UpdateAccountError<Self::Error>>> + Send;
+}
+
+pub async fn register_account<R, C, S, N>(
+    services: AuthServices<'_, R, C, S, N>,
+    payload: RegisterRequest,
+) -> Result<AuthenticatedAccount, AuthUseCaseError<R::Error, C::Error, S::Error>>
+where
+    R: AccountRepository,
+    C: AuthCrypto,
+    S: SessionStore,
+    N: Fn() -> DateTime<Utc>,
+{
+    let email = normalize_and_validate_email(&payload.email).map_err(AuthUseCaseError::Invalid)?;
+    validate_password(&payload.password).map_err(AuthUseCaseError::Invalid)?;
+    let timezone = match payload.timezone {
+        Some(ref tz) => {
+            parse_timezone(tz).map_err(AuthUseCaseError::Invalid)?;
+            tz.trim().to_string()
+        }
+        None => "UTC".to_string(),
+    };
+
+    let password_hash = services
+        .crypto
+        .hash_password(payload.password)
+        .await
+        .map_err(AuthUseCaseError::Crypto)?;
+    let user_id = Uuid::new_v4();
+    let now = (services.now)();
+    let token = services
+        .accounts
+        .register(Registration {
+            user_id,
+            email: email.clone(),
+            password_hash,
+            timezone: timezone.clone(),
+            now,
+            session_ttl_days: services.session_ttl_days,
+        })
+        .await
+        .map_err(|error| match error {
+            RegisterAccountError::EmailConflict => AuthUseCaseError::EmailConflict,
+            RegisterAccountError::Storage(error) => AuthUseCaseError::Repository(error),
+        })?;
+    let _ = services.sessions.prune((services.now)()).await;
+
+    Ok(AuthenticatedAccount {
+        token,
+        user: UserDto {
+            id: user_id,
+            email,
+            timezone,
+            seen_unlocks: Vec::new(),
+            is_public: false,
+            public_slug: None,
+            created_at: now,
+        },
+    })
+}
+
+pub async fn login_account<R, C, S, N>(
+    services: AuthServices<'_, R, C, S, N>,
+    payload: LoginRequest,
+    check_email_limit: impl FnOnce(&str) -> Result<(), u64>,
+) -> Result<AuthenticatedAccount, AuthUseCaseError<R::Error, C::Error, S::Error>>
+where
+    R: AccountRepository,
+    C: AuthCrypto,
+    S: SessionStore,
+    N: Fn() -> DateTime<Utc>,
+{
+    if !is_password_within_login_limit(&payload.password) {
+        return Err(AuthUseCaseError::Unauthorized);
+    }
+    let Ok(email) = normalize_and_validate_email(&payload.email) else {
+        services
+            .crypto
+            .verify_dummy_password(payload.password)
+            .await
+            .map_err(AuthUseCaseError::Crypto)?;
+        return Err(AuthUseCaseError::Unauthorized);
+    };
+    check_email_limit(&email).map_err(AuthUseCaseError::RateLimited)?;
+
+    let Some(account) = services
+        .accounts
+        .find_login_account(&email)
+        .await
+        .map_err(AuthUseCaseError::Repository)?
+    else {
+        services
+            .crypto
+            .verify_dummy_password(payload.password)
+            .await
+            .map_err(AuthUseCaseError::Crypto)?;
+        return Err(AuthUseCaseError::Unauthorized);
+    };
+
+    let valid = services
+        .crypto
+        .verify_password(payload.password, account.password_hash)
+        .await
+        .map_err(AuthUseCaseError::Crypto)?;
+    if !valid {
+        return Err(AuthUseCaseError::Unauthorized);
+    }
+
+    let token = issue_session(
+        services.sessions,
+        account.user.id,
+        services.session_ttl_days,
+        || (services.now)(),
+        || services.crypto.generate_session_token(),
+        |raw| services.crypto.hash_session_token(raw),
+    )
+    .await
+    .map_err(AuthUseCaseError::Session)?;
+
+    Ok(AuthenticatedAccount {
+        token,
+        user: account.user,
+    })
 }
 
 pub enum UpdateAccountUseCaseError<E> {

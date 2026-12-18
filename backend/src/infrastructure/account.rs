@@ -4,8 +4,8 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::application::auth::{
-    AccountRepository, LoginAccount, PublicSettings, RegisterAccountError, UpdateAccountError,
-    UpdateAccountPatch, resolve_public_settings,
+    AccountRepository, LoginAccount, PublicSettings, RegisterAccountError, Registration,
+    UpdateAccountError, UpdateAccountPatch, resolve_public_settings,
 };
 use crate::application::models::UserDto;
 use crate::infrastructure::{crypto, session};
@@ -19,7 +19,7 @@ impl PgAccountRepository {
         Self { pool }
     }
 
-    pub async fn register(
+    async fn register_in_db(
         &self,
         user_id: Uuid,
         email: &str,
@@ -68,7 +68,7 @@ impl PgAccountRepository {
         Ok(raw_token)
     }
 
-    pub async fn find_login_account(
+    async fn find_login_account_in_db(
         &self,
         email: &str,
     ) -> Result<Option<LoginAccount>, sqlx::Error> {
@@ -101,6 +101,25 @@ impl PgAccountRepository {
 
 impl AccountRepository for PgAccountRepository {
     type Error = sqlx::Error;
+
+    async fn register(
+        &self,
+        input: Registration,
+    ) -> Result<String, RegisterAccountError<Self::Error>> {
+        self.register_in_db(
+            input.user_id,
+            &input.email,
+            &input.password_hash,
+            &input.timezone,
+            input.now,
+            input.session_ttl_days,
+        )
+        .await
+    }
+
+    async fn find_login_account(&self, email: &str) -> Result<Option<LoginAccount>, Self::Error> {
+        self.find_login_account_in_db(email).await
+    }
 
     async fn update_account(
         &self,

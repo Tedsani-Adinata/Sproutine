@@ -4,40 +4,22 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum_extra::extract::cookie::CookieJar;
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+use serde::Serialize;
 
 use crate::application::auth::{
-    RegisterAccountError, UpdateAccountError, UpdateAccountUseCaseError, update_account,
+    AuthServices, AuthUseCaseError, UpdateAccountError, UpdateAccountUseCaseError, login_account,
+    register_account, update_account,
 };
 use crate::application::session::revoke_session;
 use crate::auth::{
     AuthUser, PeerIp, SESSION_COOKIE_NAME, build_clear_session_cookie, build_session_cookie,
-    create_session, hash_password, hash_session_token, is_password_within_login_limit,
-    normalize_and_validate_email, prune_expired_sessions, validate_password, verify_dummy_password,
-    verify_password,
+    hash_session_token,
 };
 use crate::error::ApiError;
 use crate::models::UserDto;
 use crate::state::AppState;
-use crate::write_rules::parse_timezone;
 
-pub use crate::application::auth::UpdateMeRequest;
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RegisterRequest {
-    pub email: String,
-    pub password: String,
-    pub timezone: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LoginRequest {
-    pub email: String,
-    pub password: String,
-}
+pub use crate::application::auth::{LoginRequest, RegisterRequest, UpdateMeRequest};
 
 #[derive(Debug, Serialize)]
 pub struct UserResponse {
@@ -76,6 +58,25 @@ pub(crate) fn rate_limit_key(
     format!("{action}:{client}")
 }
 
+fn map_auth_error<D, C, S>(error: AuthUseCaseError<D, C, S>) -> ApiError
+where
+    D: Into<ApiError>,
+    C: std::error::Error + Send + Sync + 'static,
+    S: Into<ApiError>,
+{
+    match error {
+        AuthUseCaseError::Invalid(message) => ApiError::bad_request(message),
+        AuthUseCaseError::Unauthorized => ApiError::unauthorized("Invalid email or password."),
+        AuthUseCaseError::RateLimited(retry_after) => ApiError::too_many_requests(retry_after),
+        AuthUseCaseError::EmailConflict => {
+            ApiError::conflict("An account with this email already exists.")
+        }
+        AuthUseCaseError::Repository(error) => error.into(),
+        AuthUseCaseError::Crypto(error) => ApiError::internal(error),
+        AuthUseCaseError::Session(error) => error.into(),
+    }
+}
+
 pub async fn register(
     State(state): State<AppState>,
     PeerIp(peer_ip): PeerIp,
@@ -92,59 +93,26 @@ pub async fn register(
         return Err(ApiError::too_many_requests(retry_after));
     }
 
-    let email = normalize_and_validate_email(&payload.email).map_err(ApiError::bad_request)?;
-    validate_password(&payload.password).map_err(ApiError::bad_request)?;
-
-    let timezone = match payload.timezone {
-        Some(ref tz) => {
-            parse_timezone(tz).map_err(ApiError::bad_request)?;
-            tz.trim().to_string()
-        }
-        None => "UTC".to_string(),
-    };
-
-    let password_hash = hash_password(payload.password).await?;
-    let user_id = Uuid::new_v4();
-    let now = state.clock.now();
-
-    let repo = state.account_repository();
-    let raw_token = match repo
-        .register(
-            user_id,
-            &email,
-            &password_hash,
-            &timezone,
-            now,
-            state.config.session_ttl_days,
-        )
-        .await
-    {
-        Ok(token) => token,
-        Err(RegisterAccountError::EmailConflict) => {
-            return Err(ApiError::conflict(
-                "An account with this email already exists.",
-            ));
-        }
-        Err(RegisterAccountError::Storage(error)) => return Err(error.into()),
-    };
-
-    let _ = prune_expired_sessions(&state).await;
-    let cookie = build_session_cookie(raw_token, &state.config);
+    let accounts = state.account_repository();
+    let crypto = state.auth_crypto();
+    let result = register_account(
+        AuthServices {
+            accounts: &accounts,
+            crypto: &crypto,
+            sessions: &state,
+            now: || state.clock.now(),
+            session_ttl_days: state.config.session_ttl_days,
+        },
+        payload,
+    )
+    .await
+    .map_err(map_auth_error)?;
+    let cookie = build_session_cookie(result.token, &state.config);
 
     Ok((
         StatusCode::CREATED,
         jar.add(cookie),
-        Json(UserResponse {
-            user: UserDto {
-                id: user_id,
-                email,
-                timezone,
-                seen_unlocks: Vec::new(),
-                is_public: false,
-                public_slug: None,
-                created_at: now,
-            },
-        }),
+        Json(UserResponse { user: result.user }),
     ))
 }
 
@@ -164,35 +132,24 @@ pub async fn login(
         return Err(ApiError::too_many_requests(retry_after));
     }
 
-    if !is_password_within_login_limit(&payload.password) {
-        return Err(ApiError::unauthorized("Invalid email or password."));
-    }
+    let accounts = state.account_repository();
+    let crypto = state.auth_crypto();
+    let result = login_account(
+        AuthServices {
+            accounts: &accounts,
+            crypto: &crypto,
+            sessions: &state,
+            now: || state.clock.now(),
+            session_ttl_days: state.config.session_ttl_days,
+        },
+        payload,
+        |email| state.rate_limiter.check(&format!("login-email:{email}")),
+    )
+    .await
+    .map_err(map_auth_error)?;
+    let cookie = build_session_cookie(result.token, &state.config);
 
-    let Ok(email) = normalize_and_validate_email(&payload.email) else {
-        verify_dummy_password(payload.password).await?;
-        return Err(ApiError::unauthorized("Invalid email or password."));
-    };
-
-    if let Err(retry_after) = state.rate_limiter.check(&format!("login-email:{email}")) {
-        return Err(ApiError::too_many_requests(retry_after));
-    }
-
-    let repo = state.account_repository();
-    let Some(account) = repo.find_login_account(&email).await? else {
-        verify_dummy_password(payload.password).await?;
-        return Err(ApiError::unauthorized("Invalid email or password."));
-    };
-
-    let valid = verify_password(payload.password, account.password_hash).await?;
-    if !valid {
-        return Err(ApiError::unauthorized("Invalid email or password."));
-    }
-
-    let user_id = account.user.id;
-    let raw_token = create_session(&state, user_id).await?;
-    let cookie = build_session_cookie(raw_token, &state.config);
-
-    Ok((jar.add(cookie), Json(UserResponse { user: account.user })))
+    Ok((jar.add(cookie), Json(UserResponse { user: result.user })))
 }
 
 pub async fn logout(

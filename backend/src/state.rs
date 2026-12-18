@@ -8,6 +8,7 @@ use crate::application::session::SessionStore;
 use crate::config::AppConfig;
 use crate::infrastructure::account::PgAccountRepository;
 use crate::infrastructure::completions::PgCompletionRepository;
+use crate::infrastructure::crypto::ArgonAuthCrypto;
 use crate::infrastructure::habits::PgHabitRepository;
 use crate::infrastructure::import::PgImportRepository;
 use crate::infrastructure::public_garden::PgPublicGardenReader;
@@ -43,6 +44,10 @@ pub struct AppState {
 }
 
 impl AppState {
+    pub fn auth_crypto(&self) -> ArgonAuthCrypto {
+        ArgonAuthCrypto
+    }
+
     pub fn account_repository(&self) -> PgAccountRepository {
         PgAccountRepository::new(self.db.clone())
     }
