@@ -11,17 +11,20 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use sha2::{Digest, Sha256};
-use sqlx::{Executor, Postgres, Row};
+use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
 use crate::config::AppConfig;
 use crate::error::ApiError;
+use crate::infrastructure::session;
 use crate::state::AppState;
 
+pub use crate::application::auth::{
+    AuthUser, MAX_PASSWORD_BYTES, MAX_PASSWORD_LEN, MIN_PASSWORD_LEN,
+    is_password_within_login_limit, normalize_and_validate_email, validate_password,
+};
+
 pub const SESSION_COOKIE_NAME: &str = "sproutine_session";
-pub const MIN_PASSWORD_LEN: usize = 8;
-pub const MAX_PASSWORD_LEN: usize = 128;
-pub const MAX_PASSWORD_BYTES: usize = 512;
 
 static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
     let salt = SaltString::generate(&mut ArgonOsRng);
@@ -30,17 +33,6 @@ static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
         .expect("Argon2id dummy hash generation should never fail")
         .to_string()
 });
-
-#[derive(Debug, Clone)]
-pub struct AuthUser {
-    pub id: Uuid,
-    pub email: String,
-    pub timezone: String,
-    pub seen_unlocks: Vec<String>,
-    pub is_public: bool,
-    pub public_slug: Option<String>,
-    pub created_at: DateTime<Utc>,
-}
 
 /// Optional peer IP extractor that works both under `into_make_service_with_connect_info`
 /// and in unit/integration `oneshot` tests where `ConnectInfo` is absent.
@@ -57,77 +49,6 @@ impl<S: Send + Sync> FromRequestParts<S> for PeerIp {
             .map(|connect_info| connect_info.0.ip());
         Ok(Self(ip))
     }
-}
-
-pub fn normalize_and_validate_email(raw: &str) -> Result<String, &'static str> {
-    let normalized = raw.trim().to_ascii_lowercase();
-    if normalized.is_empty() || normalized.len() > 254 {
-        return Err("Please provide a valid email address.");
-    }
-    let Some((local, domain)) = normalized.split_once('@') else {
-        return Err("Please provide a valid email address.");
-    };
-    if local.is_empty()
-        || local.len() > 64
-        || local.starts_with('.')
-        || local.ends_with('.')
-        || local.ends_with('\'')
-        || local.contains("..")
-        || !local.bytes().all(|b| {
-            matches!(
-                b,
-                b'a'..=b'z' | b'0'..=b'9' | b'_' | b'\'' | b'+' | b'-' | b'.'
-            )
-        })
-    {
-        return Err("Please provide a valid email address.");
-    }
-
-    if domain.is_empty() || domain.contains('@') {
-        return Err("Please provide a valid email address.");
-    }
-
-    let labels: Vec<&str> = domain.split('.').collect();
-    if labels.len() < 2 {
-        return Err("Please provide a valid email address.");
-    }
-    for label in &labels {
-        if label.is_empty()
-            || label.len() > 63
-            || label.starts_with('-')
-            || label.ends_with('-')
-            || !label
-                .bytes()
-                .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-'))
-        {
-            return Err("Please provide a valid email address.");
-        }
-    }
-
-    let tld = labels.last().copied().unwrap_or("");
-    if tld.len() < 2 || !tld.bytes().all(|b| b.is_ascii_lowercase()) {
-        return Err("Please provide a valid email address.");
-    }
-
-    Ok(normalized)
-}
-
-pub fn validate_password(password: &str) -> Result<(), &'static str> {
-    if password.len() > MAX_PASSWORD_BYTES {
-        return Err("Password must be 128 characters or fewer.");
-    }
-    let len = password.chars().count();
-    if len < MIN_PASSWORD_LEN {
-        return Err("Password must be at least 8 characters.");
-    }
-    if len > MAX_PASSWORD_LEN {
-        return Err("Password must be 128 characters or fewer.");
-    }
-    Ok(())
-}
-
-pub fn is_password_within_login_limit(password: &str) -> bool {
-    password.len() <= MAX_PASSWORD_BYTES && password.chars().count() <= MAX_PASSWORD_LEN
 }
 
 pub async fn hash_password(password: String) -> Result<String, ApiError> {
@@ -207,27 +128,14 @@ where
     let token_hash = hash_session_token(&raw_token);
     let expires_at = now + Duration::days(session_ttl_days);
 
-    sqlx::query(
-        "INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
-         VALUES ($1, $2, $3, $4, $5)",
-    )
-    .bind(Uuid::new_v4())
-    .bind(user_id)
-    .bind(token_hash)
-    .bind(expires_at)
-    .bind(now)
-    .execute(executor)
-    .await?;
+    session::insert_session(executor, user_id, token_hash, expires_at, now).await?;
 
     Ok(raw_token)
 }
 
 pub async fn prune_expired_sessions(state: &AppState) -> Result<(), ApiError> {
     let now = state.clock.now();
-    sqlx::query("DELETE FROM sessions WHERE expires_at <= $1")
-        .bind(now)
-        .execute(&state.db)
-        .await?;
+    session::prune_expired_sessions(&state.db, now).await?;
     Ok(())
 }
 
@@ -262,29 +170,9 @@ impl FromRequestParts<AppState> for AuthUser {
         let token_hash = hash_session_token(token);
         let now = state.clock.now();
 
-        let row = sqlx::query(
-            "SELECT u.id, u.email, u.timezone, u.seen_unlocks, u.is_public, u.public_slug, u.created_at
-             FROM sessions s
-             JOIN users u ON u.id = s.user_id
-             WHERE s.token_hash = $1 AND s.expires_at > $2",
-        )
-        .bind(&token_hash)
-        .bind(now)
-        .fetch_optional(&state.db)
-        .await?;
-
-        let Some(row) = row else {
+        let Some(user) = session::find_authenticated_user(&state.db, &token_hash, now).await? else {
             return Err(ApiError::unauthorized("Session expired or invalid."));
         };
-
-        Ok(Self {
-            id: row.try_get("id")?,
-            email: row.try_get("email")?,
-            timezone: row.try_get("timezone")?,
-            seen_unlocks: row.try_get("seen_unlocks")?,
-            is_public: row.try_get("is_public")?,
-            public_slug: row.try_get("public_slug")?,
-            created_at: row.try_get("created_at")?,
-        })
+        Ok(user)
     }
 }
