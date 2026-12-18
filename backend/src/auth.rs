@@ -11,9 +11,9 @@ use chrono::{DateTime, Duration, Utc};
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
+use crate::application::session::{SessionStore, authenticate_session, issue_session};
 use crate::config::AppConfig;
 use crate::error::ApiError;
-use crate::application::session::{SessionStore, authenticate_session, issue_session};
 use crate::infrastructure::session;
 use crate::state::AppState;
 

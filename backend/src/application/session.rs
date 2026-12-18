@@ -55,9 +55,6 @@ pub async fn authenticate_session<S: SessionStore>(
     store.find(token_hash, now).await
 }
 
-pub async fn revoke_session<S: SessionStore>(
-    store: &S,
-    token_hash: &str,
-) -> Result<(), S::Error> {
+pub async fn revoke_session<S: SessionStore>(store: &S, token_hash: &str) -> Result<(), S::Error> {
     store.delete(token_hash).await
 }

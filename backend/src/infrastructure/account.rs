@@ -7,8 +7,8 @@ use crate::application::auth::{
     AccountRepository, LoginAccount, PublicSettings, RegisterAccountError, UpdateAccountError,
     UpdateAccountPatch, resolve_public_settings,
 };
-use crate::infrastructure::{crypto, session};
 use crate::application::models::UserDto;
+use crate::infrastructure::{crypto, session};
 
 pub struct PgAccountRepository {
     pool: PgPool,
@@ -28,7 +28,11 @@ impl PgAccountRepository {
         now: DateTime<Utc>,
         session_ttl_days: i64,
     ) -> Result<String, RegisterAccountError<sqlx::Error>> {
-        let mut tx = self.pool.begin().await.map_err(RegisterAccountError::Storage)?;
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(RegisterAccountError::Storage)?;
         let insert_result = sqlx::query(
             "INSERT INTO users (id, email, password_hash, timezone, seen_unlocks, created_at)
              VALUES ($1, $2, $3, $4, $5, $6)",
