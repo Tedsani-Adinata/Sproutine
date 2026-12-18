@@ -63,10 +63,7 @@ pub async fn hash_password(password: String) -> Result<String, CryptoError> {
     .map_err(|error| CryptoError(error.to_string()))?
 }
 
-pub async fn verify_password(
-    password: String,
-    password_hash: String,
-) -> Result<bool, CryptoError> {
+pub async fn verify_password(password: String, password_hash: String) -> Result<bool, CryptoError> {
     tokio::task::spawn_blocking(move || {
         let parsed = match PasswordHash::new(&password_hash) {
             Ok(parsed) => parsed,
