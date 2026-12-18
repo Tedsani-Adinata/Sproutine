@@ -35,8 +35,12 @@ pub struct CreateHabitCommand {
 pub trait HabitRepository: Sync {
     type Error;
 
-    fn list(&self, user_id: Uuid) -> impl Future<Output = Result<Vec<HabitDto>, Self::Error>> + Send;
-    fn insert(&self, habit: NewHabit) -> impl Future<Output = Result<HabitDto, Self::Error>> + Send;
+    fn list(
+        &self,
+        user_id: Uuid,
+    ) -> impl Future<Output = Result<Vec<HabitDto>, Self::Error>> + Send;
+    fn insert(&self, habit: NewHabit)
+    -> impl Future<Output = Result<HabitDto, Self::Error>> + Send;
     fn update(
         &self,
         user_id: Uuid,

@@ -45,14 +45,10 @@ pub async fn list_completions(
     Query(query): Query<CompletionsQuery>,
 ) -> Result<Json<CompletionsListResponse>, ApiError> {
     let repo = PgCompletionRepository::new(state.db.clone());
-    let completions = list_completions_use_case(
-        &repo,
-        user.id,
-        query.from.as_deref(),
-        query.to.as_deref(),
-    )
-    .await
-    .map_err(map_completion_error)?;
+    let completions =
+        list_completions_use_case(&repo, user.id, query.from.as_deref(), query.to.as_deref())
+            .await
+            .map_err(map_completion_error)?;
     Ok(Json(CompletionsListResponse { completions }))
 }
 
