@@ -6,6 +6,7 @@ use sqlx::PgPool;
 use crate::application::auth::AuthUser;
 use crate::application::session::SessionStore;
 use crate::config::AppConfig;
+use crate::error::ApiError;
 use crate::infrastructure::account::PgAccountRepository;
 use crate::infrastructure::completions::PgCompletionRepository;
 use crate::infrastructure::crypto::ArgonAuthCrypto;
@@ -122,5 +123,12 @@ impl SessionStore for AppState {
 
     async fn delete(&self, token_hash: &str) -> Result<(), Self::Error> {
         session::delete_session(&self.db, token_hash).await
+    }
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(err: sqlx::Error) -> Self {
+        tracing::error!(error = %err, "database error");
+        Self::Internal(Box::new(err))
     }
 }
