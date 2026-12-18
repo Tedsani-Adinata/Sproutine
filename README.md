@@ -41,14 +41,15 @@ The backend runs its database migrations at startup.
 
 ## Project map
 
-| Path                                           | Role                                               |
-| ---------------------------------------------- | -------------------------------------------------- |
-| `src/lib/domain/`                              | Pure habit, growth, streak, and unlock rules       |
-| `src/lib/application/`                         | Account and public garden workflows and contracts  |
-| `src/lib/storage/`, `src/lib/infrastructure/`  | Local, API, account, and public garden adapters    |
-| `src/app/`, `src/features/`, `src/components/` | Routes and interface                               |
-| `backend/`                                     | Rust API, PostgreSQL migrations, and backend tests |
-| `shared/fixtures/`, `tests/e2e/`               | Shared rules and browser tests                     |
+| Path                                               | Role                                              |
+| -------------------------------------------------- | ------------------------------------------------- |
+| `src/lib/domain/`                                  | Pure habit, growth, streak, and unlock rules      |
+| `src/lib/application/`                             | Account and public garden workflows and contracts |
+| `src/lib/storage/`, `src/lib/infrastructure/`      | Local, API, account, and public garden adapters   |
+| `src/app/`, `src/features/`, `src/components/`     | Routes and interface                              |
+| `backend/src/{domain,application,infrastructure}/` | Rust rules, use cases, and PostgreSQL adapters    |
+| `backend/migrations/`, `backend/tests/`            | Database migrations and backend tests             |
+| `shared/fixtures/`, `tests/e2e/`                   | Shared rules and browser tests                    |
 
 See [the architecture guide](docs/ARCHITECTURE.md) for the full design.
 

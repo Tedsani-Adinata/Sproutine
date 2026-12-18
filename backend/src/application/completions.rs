@@ -3,8 +3,8 @@ use std::future::Future;
 use chrono::{DateTime, NaiveDate, Utc};
 use uuid::Uuid;
 
-use crate::models::{CompletionDto, HabitDto};
-use crate::write_rules::{
+use crate::application::models::{CompletionDto, HabitDto};
+use crate::domain::write_rules::{
     WriteRuleError, local_date_for_instant, parse_local_date, parse_timezone,
     validate_completion_mutation,
 };

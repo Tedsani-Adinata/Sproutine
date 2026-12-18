@@ -4,7 +4,8 @@ use sqlx::types::Json as SqlxJson;
 use uuid::Uuid;
 
 use crate::application::habits::{HabitPatch, HabitRepository, NewHabit};
-use crate::models::{HabitDto, HabitRow};
+use crate::application::models::HabitDto;
+use crate::infrastructure::models::HabitRow;
 
 pub struct PgHabitRepository {
     pool: PgPool,

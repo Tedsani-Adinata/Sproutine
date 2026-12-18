@@ -4,6 +4,7 @@ import { getPlantById, PLANT_CATALOG } from "@/data/plants";
 import type { LocalDate } from "@/lib/date";
 import { calculatePlantCondition } from "@/lib/domain/condition";
 import { calculateGrowthProgress } from "@/lib/domain/growth";
+import { plantIdSchema } from "@/lib/domain/plant-id-schema";
 import { calculateCurrentStreak, calculateLongestStreak } from "@/lib/domain/streak";
 import type {
   Completion,
@@ -14,7 +15,6 @@ import type {
 } from "@/lib/domain/types";
 import { getUnlockedPlantIds } from "@/lib/domain/unlocks";
 import { CONDITION_LABELS, STAGE_LABELS } from "@/lib/i18n/en";
-import { plantIdSchema } from "@/lib/storage/schema";
 
 const growthStageSchema = z.enum(["seed", "sprout", "leafy", "blooming"]);
 const plantConditionSchema = z.enum(["healthy", "thirsty", "wilted"]);

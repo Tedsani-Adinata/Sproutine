@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use crate::models::{CompletionDto, HabitDto};
-use crate::write_rules::validate_public_slug;
+use crate::application::models::{CompletionDto, HabitDto};
+use crate::domain::write_rules::validate_public_slug;
 
 pub struct PublicGardenSnapshot {
     pub slug: String,

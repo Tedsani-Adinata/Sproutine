@@ -36,6 +36,7 @@ src/
       unlocks.ts
       stats.ts
       public-slug.ts    Public garden slug validation
+      plant-id-schema.ts  Shared plant ID validation
     infrastructure/
       public-garden.ts  Backend fetch and response parsing adapter
     storage/
@@ -62,13 +63,16 @@ backend/
     main.rs            Binary entry point (migrations + TCP server)
     lib.rs             Axum router builder (shared by main & integration tests)
     config.rs          Environment variable configuration
-    state.rs           Shared AppState (PgPool, config, auth rate limiter)
-    auth.rs            Argon2 password hashing, CSPRNG SHA-256 sessions, AuthUser extractor
-    write_rules.rs     Schedule & 1-day backfill validation (mirrors TypeScript write rules)
+    state.rs           AppState and repository wiring
+    auth.rs            Session cookie and AuthUser extractor facade
+    write_rules.rs     Compatibility export for domain write rules
     rate_limit.rs      In-memory sliding-window rate limiter for auth endpoints
     error.rs           Structured JSON error mapping
-    models.rs          Database rows & API DTOs
-    routes/            auth, habits, completions, import, public_garden, and health handlers
+    models.rs          Compatibility export for application DTOs and database rows
+    domain/            Pure schedule, date, slug, and write-time rules
+    application/       Habit, completion, import, account, and public garden use cases and contracts
+    infrastructure/    PostgreSQL repositories, row mapping, sessions, and token hashing
+    routes/            HTTP auth, habits, completions, import, public_garden, and health handlers
   tests/
     write_rules_fixture.rs  Verifies shared/fixtures/write-rules.json in Rust
     api_integration.rs      #[sqlx::test] integration tests against PostgreSQL
@@ -104,7 +108,8 @@ tests/
 
 6. **Rust Backend & Cross-Language Contract (`backend/` & `shared/fixtures/`):**
    - **Same-origin API proxy:** `next.config.ts` rewrites `/api/:path*` to `BACKEND_API_URL` so `HttpOnly; SameSite=Lax` session cookies work without cross-site CORS or `localStorage` tokens.
-   - **No domain duplication:** Streaks, growth points, stages, wilt conditions, and unlocks remain exclusively in `src/lib/domain/` (TypeScript). The Rust backend stores only normalized `users`, `sessions`, `habits`, and `completions` rows and enforces write-time validation (`write_rules.rs`: schedule day matching, 1-day backfill window in `users.timezone`, 1–60 char names, valid species ID).
+   - **No domain duplication:** Streaks, growth points, stages, wilt conditions, and unlocks remain exclusively in `src/lib/domain/` (TypeScript). The Rust backend stores only normalized `users`, `sessions`, `habits`, and `completions` rows and enforces write-time validation (`domain/write_rules.rs`: schedule day matching, 1-day backfill window in `users.timezone`, 1–60 char names, valid species ID).
+   - **Backend boundaries:** Routes map HTTP requests and responses, application modules validate and coordinate use cases through repository contracts, and PostgreSQL queries and transaction boundaries live in infrastructure. `AppState` wires concrete repositories for the handlers.
    - **Shared fixture:** `shared/fixtures/write-rules.json` is executed by both Vitest (`src/lib/domain/write-rules-fixture.test.ts`) and Cargo (`backend/tests/write_rules_fixture.rs`) to guarantee identical date rollover and backfill validation across TypeScript and Rust.
    - **Application-level isolation:** Every habit, completion, and import SQL query scopes explicitly by `user_id` derived from the verified `AuthUser` session extractor (returning `404` on foreign IDs).
    - **Session & auth hardening:** Passwords are hashed with Argon2id; raw 256-bit CSPRNG session tokens live only in `HttpOnly` cookies while PostgreSQL stores only their SHA-256 hashes; `/api/auth/register` and `/api/auth/login` enforce sliding-window rate limiting (`429 Too Many Requests`).

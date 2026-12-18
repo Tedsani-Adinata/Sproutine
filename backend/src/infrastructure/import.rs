@@ -7,7 +7,8 @@ use uuid::Uuid;
 use crate::application::import::{
     ImportRepository, ImportResult, ValidatedImport, merge_seen_unlocks, scoped_import_habit_id,
 };
-use crate::models::{CompletionDto, HabitDto, HabitRow, UserDto};
+use crate::application::models::{CompletionDto, HabitDto, UserDto};
+use crate::infrastructure::models::HabitRow;
 
 pub struct PgImportRepository {
     pool: PgPool,

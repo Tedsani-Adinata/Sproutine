@@ -4,11 +4,11 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::application::auth::{
-    AccountRepository, LoginAccount, PublicSettings, UpdateAccountError, UpdateAccountPatch,
-    resolve_public_settings,
+    AccountRepository, LoginAccount, PublicSettings, RegisterAccountError, UpdateAccountError,
+    UpdateAccountPatch, resolve_public_settings,
 };
 use crate::infrastructure::{crypto, session};
-use crate::models::UserDto;
+use crate::application::models::UserDto;
 
 pub struct PgAccountRepository {
     pool: PgPool,
@@ -27,9 +27,9 @@ impl PgAccountRepository {
         timezone: &str,
         now: DateTime<Utc>,
         session_ttl_days: i64,
-    ) -> Result<String, sqlx::Error> {
-        let mut tx = self.pool.begin().await?;
-        sqlx::query(
+    ) -> Result<String, RegisterAccountError<sqlx::Error>> {
+        let mut tx = self.pool.begin().await.map_err(RegisterAccountError::Storage)?;
+        let insert_result = sqlx::query(
             "INSERT INTO users (id, email, password_hash, timezone, seen_unlocks, created_at)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
@@ -40,7 +40,15 @@ impl PgAccountRepository {
         .bind(Vec::<String>::new())
         .bind(now)
         .execute(&mut *tx)
-        .await?;
+        .await;
+        if let Err(error) = insert_result {
+            if let sqlx::Error::Database(ref db_error) = error
+                && db_error.code().as_deref() == Some("23505")
+            {
+                return Err(RegisterAccountError::EmailConflict);
+            }
+            return Err(RegisterAccountError::Storage(error));
+        }
 
         let raw_token = crypto::generate_session_token();
         session::insert_session(
@@ -50,8 +58,9 @@ impl PgAccountRepository {
             now + Duration::days(session_ttl_days),
             now,
         )
-        .await?;
-        tx.commit().await?;
+        .await
+        .map_err(RegisterAccountError::Storage)?;
+        tx.commit().await.map_err(RegisterAccountError::Storage)?;
         Ok(raw_token)
     }
 

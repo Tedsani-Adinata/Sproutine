@@ -2,7 +2,8 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::application::public_garden::{PublicGardenReader, PublicGardenSnapshot};
-use crate::models::{CompletionDto, HabitDto, HabitRow};
+use crate::application::models::{CompletionDto, HabitDto};
+use crate::infrastructure::models::HabitRow;
 
 pub struct PgPublicGardenReader {
     pool: PgPool,

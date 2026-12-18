@@ -4,8 +4,8 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::models::UserDto;
-use crate::write_rules::{parse_timezone, validate_plant_id, validate_public_slug};
+use crate::application::models::UserDto;
+use crate::domain::write_rules::{parse_timezone, validate_plant_id, validate_public_slug};
 
 pub const MIN_PASSWORD_LEN: usize = 8;
 pub const MAX_PASSWORD_LEN: usize = 128;
@@ -112,6 +112,11 @@ pub struct UpdateAccountPatch {
 pub struct LoginAccount {
     pub password_hash: String,
     pub user: UserDto,
+}
+
+pub enum RegisterAccountError<E> {
+    EmailConflict,
+    Storage(E),
 }
 
 pub struct PublicSettings {

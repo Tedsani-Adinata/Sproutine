@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
 use crate::application::auth::AuthUser;
+use crate::application::session::SessionStore;
 use crate::config::AppConfig;
 use crate::infrastructure::account::PgAccountRepository;
 use crate::infrastructure::completions::PgCompletionRepository;
@@ -42,22 +43,6 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub async fn delete_session(&self, token_hash: &str) -> Result<(), sqlx::Error> {
-        session::delete_session(&self.db, token_hash).await
-    }
-
-    pub async fn find_authenticated_user(
-        &self,
-        token_hash: &str,
-        now: DateTime<Utc>,
-    ) -> Result<Option<AuthUser>, sqlx::Error> {
-        session::find_authenticated_user(&self.db, token_hash, now).await
-    }
-
-    pub async fn prune_expired_sessions(&self, now: DateTime<Utc>) -> Result<(), sqlx::Error> {
-        session::prune_expired_sessions(&self.db, now).await
-    }
-
     pub fn account_repository(&self) -> PgAccountRepository {
         PgAccountRepository::new(self.db.clone())
     }
@@ -102,5 +87,35 @@ impl AppState {
             clock,
             rate_limiter,
         }
+    }
+}
+
+impl SessionStore for AppState {
+    type Error = sqlx::Error;
+
+    async fn prune(&self, now: DateTime<Utc>) -> Result<(), Self::Error> {
+        session::prune_expired_sessions(&self.db, now).await
+    }
+
+    async fn insert(
+        &self,
+        user_id: uuid::Uuid,
+        token_hash: String,
+        expires_at: DateTime<Utc>,
+        now: DateTime<Utc>,
+    ) -> Result<(), Self::Error> {
+        session::insert_session(&self.db, user_id, token_hash, expires_at, now).await
+    }
+
+    async fn find(
+        &self,
+        token_hash: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<AuthUser>, Self::Error> {
+        session::find_authenticated_user(&self.db, token_hash, now).await
+    }
+
+    async fn delete(&self, token_hash: &str) -> Result<(), Self::Error> {
+        session::delete_session(&self.db, token_hash).await
     }
 }

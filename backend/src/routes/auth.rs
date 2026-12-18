@@ -7,7 +7,10 @@ use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::application::auth::{UpdateAccountError, UpdateAccountUseCaseError, update_account};
+use crate::application::auth::{
+    RegisterAccountError, UpdateAccountError, UpdateAccountUseCaseError, update_account,
+};
+use crate::application::session::revoke_session;
 use crate::auth::{
     AuthUser, PeerIp, SESSION_COOKIE_NAME, build_clear_session_cookie, build_session_cookie,
     create_session, hash_password, hash_session_token, is_password_within_login_limit,
@@ -117,16 +120,12 @@ pub async fn register(
         .await
     {
         Ok(token) => token,
-        Err(err) => {
-            if let sqlx::Error::Database(ref db_err) = err
-                && db_err.code().as_deref() == Some("23505")
-            {
-                return Err(ApiError::conflict(
-                    "An account with this email already exists.",
-                ));
-            }
-            return Err(err.into());
+        Err(RegisterAccountError::EmailConflict) => {
+            return Err(ApiError::conflict(
+                "An account with this email already exists.",
+            ));
         }
+        Err(RegisterAccountError::Storage(error)) => return Err(error.into()),
     };
 
     let _ = prune_expired_sessions(&state).await;
@@ -204,7 +203,7 @@ pub async fn logout(
         let token = cookie.value();
         if !token.is_empty() {
             let token_hash = hash_session_token(token);
-            state.delete_session(&token_hash).await?;
+            revoke_session(&state, &token_hash).await?;
         }
     }
 

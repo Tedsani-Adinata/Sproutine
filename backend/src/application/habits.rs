@@ -3,8 +3,8 @@ use std::future::Future;
 use chrono::{DateTime, NaiveDate, Utc};
 use uuid::Uuid;
 
-use crate::models::HabitDto;
-use crate::write_rules::{
+use crate::application::models::HabitDto;
+use crate::domain::write_rules::{
     Schedule, local_date_for_instant, parse_local_date, parse_timezone, validate_habit_name,
     validate_plant_id, validate_schedule,
 };

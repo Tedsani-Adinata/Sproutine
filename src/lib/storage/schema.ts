@@ -1,12 +1,14 @@
 import { z } from "zod";
-import { PLANT_IDS } from "@/data/plants";
 import {
   getSystemTimezone,
   isValidLocalDate,
   isValidTimezone,
   type IsoWeekday,
 } from "@/lib/date";
-import type { PlantId, StoredData } from "@/lib/domain/types";
+import { plantIdSchema } from "@/lib/domain/plant-id-schema";
+import type { StoredData } from "@/lib/domain/types";
+
+export { plantIdSchema } from "@/lib/domain/plant-id-schema";
 
 export const CURRENT_SCHEMA_VERSION = 1;
 
@@ -16,10 +18,6 @@ export class StorageSchemaError extends Error {
     this.name = "StorageSchemaError";
   }
 }
-
-const PLANT_ID_VALUES = [...PLANT_IDS] as [PlantId, ...PlantId[]];
-
-export const plantIdSchema = z.enum(PLANT_ID_VALUES);
 
 export const isoWeekdaySchema = z.union([
   z.literal(1),

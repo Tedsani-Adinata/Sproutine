@@ -5,8 +5,9 @@ use uuid::Uuid;
 use crate::application::completions::{
     CompletionMutation, CompletionMutationResult, CompletionRepository, CompletionRepositoryError,
 };
-use crate::models::{CompletionDto, HabitDto, HabitRow};
-use crate::write_rules::WriteRuleError;
+use crate::application::models::{CompletionDto, HabitDto};
+use crate::infrastructure::models::HabitRow;
+use crate::domain::write_rules::WriteRuleError;
 
 pub struct PgCompletionRepository {
     pool: PgPool,

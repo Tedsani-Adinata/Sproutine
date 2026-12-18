@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::config::AppConfig;
 use crate::error::ApiError;
+use crate::application::session::{SessionStore, authenticate_session, issue_session};
 use crate::infrastructure::session;
 use crate::state::AppState;
 
@@ -121,19 +122,21 @@ where
 
 pub async fn prune_expired_sessions(state: &AppState) -> Result<(), ApiError> {
     let now = state.clock.now();
-    state.prune_expired_sessions(now).await?;
+    state.prune(now).await?;
     Ok(())
 }
 
 pub async fn create_session(state: &AppState, user_id: Uuid) -> Result<String, ApiError> {
-    let _ = prune_expired_sessions(state).await;
-    create_session_in(
-        &state.db,
+    issue_session(
+        state,
         user_id,
-        state.clock.now(),
         state.config.session_ttl_days,
+        || state.clock.now(),
+        generate_session_token,
+        hash_session_token,
     )
     .await
+    .map_err(ApiError::from)
 }
 
 impl FromRequestParts<AppState> for AuthUser {
@@ -156,7 +159,7 @@ impl FromRequestParts<AppState> for AuthUser {
         let token_hash = hash_session_token(token);
         let now = state.clock.now();
 
-        let Some(user) = state.find_authenticated_user(&token_hash, now).await? else {
+        let Some(user) = authenticate_session(state, &token_hash, now).await? else {
             return Err(ApiError::unauthorized("Session expired or invalid."));
         };
         Ok(user)

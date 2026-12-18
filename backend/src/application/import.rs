@@ -4,8 +4,8 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::models::{CompletionDto, HabitDto, UserDto};
-use crate::write_rules::{
+use crate::application::models::{CompletionDto, HabitDto, UserDto};
+use crate::domain::write_rules::{
     Schedule, parse_local_date, parse_timezone, validate_habit_name, validate_plant_id,
     validate_schedule,
 };
