@@ -2,15 +2,12 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::LazyLock;
 
 use argon2::Argon2;
-use argon2::password_hash::rand_core::{OsRng as ArgonOsRng, RngCore};
+use argon2::password_hash::rand_core::OsRng as ArgonOsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
-use sha2::{Digest, Sha256};
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
@@ -23,6 +20,7 @@ pub use crate::application::auth::{
     AuthUser, MAX_PASSWORD_BYTES, MAX_PASSWORD_LEN, MIN_PASSWORD_LEN,
     is_password_within_login_limit, normalize_and_validate_email, validate_password,
 };
+pub use crate::infrastructure::crypto::{generate_session_token, hash_session_token};
 
 pub const SESSION_COOKIE_NAME: &str = "sproutine_session";
 
@@ -81,18 +79,6 @@ pub async fn verify_dummy_password(password: String) -> Result<(), ApiError> {
     let dummy = DUMMY_PASSWORD_HASH.clone();
     let _ = verify_password(password, dummy).await?;
     Ok(())
-}
-
-pub fn generate_session_token() -> String {
-    let mut bytes = [0u8; 32];
-    ArgonOsRng.fill_bytes(&mut bytes);
-    URL_SAFE_NO_PAD.encode(bytes)
-}
-
-pub fn hash_session_token(token: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(token.as_bytes());
-    hex::encode(hasher.finalize())
 }
 
 pub fn build_session_cookie(token: String, config: &AppConfig) -> Cookie<'static> {
