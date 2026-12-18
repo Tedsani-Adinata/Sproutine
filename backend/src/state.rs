@@ -11,8 +11,8 @@ use crate::infrastructure::completions::PgCompletionRepository;
 use crate::infrastructure::habits::PgHabitRepository;
 use crate::infrastructure::import::PgImportRepository;
 use crate::infrastructure::public_garden::PgPublicGardenReader;
+use crate::infrastructure::rate_limit::AuthRateLimiter;
 use crate::infrastructure::session;
-use crate::rate_limit::AuthRateLimiter;
 
 pub trait Clock: Send + Sync {
     fn now(&self) -> DateTime<Utc>;

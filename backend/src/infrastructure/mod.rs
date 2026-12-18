@@ -5,4 +5,5 @@ pub mod habits;
 pub mod import;
 pub mod models;
 pub mod public_garden;
+pub mod rate_limit;
 pub mod session;

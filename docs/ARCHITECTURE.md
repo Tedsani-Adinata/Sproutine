@@ -66,12 +66,12 @@ backend/
     state.rs           AppState and repository wiring
     auth.rs            Session cookie and AuthUser extractor facade
     write_rules.rs     Compatibility export for domain write rules
-    rate_limit.rs      In-memory sliding-window rate limiter for auth endpoints
+    rate_limit.rs      Compatibility export for the infrastructure rate limiter
     error.rs           Structured JSON error mapping
     models.rs          Compatibility export for application DTOs and database rows
     domain/            Pure schedule, date, slug, and write-time rules
     application/       Habit, completion, import, account, and public garden use cases and contracts
-    infrastructure/    PostgreSQL repositories, row mapping, sessions, and token hashing
+    infrastructure/    PostgreSQL repositories, row mapping, cryptography, and rate limiting
     routes/            HTTP auth, habits, completions, import, public_garden, and health handlers
   tests/
     write_rules_fixture.rs  Verifies shared/fixtures/write-rules.json in Rust

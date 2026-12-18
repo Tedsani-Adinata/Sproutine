@@ -1,9 +1,5 @@
 use std::net::{IpAddr, SocketAddr};
-use std::sync::LazyLock;
 
-use argon2::Argon2;
-use argon2::password_hash::rand_core::OsRng as ArgonOsRng;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
@@ -14,7 +10,7 @@ use uuid::Uuid;
 use crate::application::session::{SessionStore, authenticate_session, issue_session};
 use crate::config::AppConfig;
 use crate::error::ApiError;
-use crate::infrastructure::session;
+use crate::infrastructure::{crypto, session};
 use crate::state::AppState;
 
 pub use crate::application::auth::{
@@ -24,14 +20,6 @@ pub use crate::application::auth::{
 pub use crate::infrastructure::crypto::{generate_session_token, hash_session_token};
 
 pub const SESSION_COOKIE_NAME: &str = "sproutine_session";
-
-static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| {
-    let salt = SaltString::generate(&mut ArgonOsRng);
-    Argon2::default()
-        .hash_password(b"sproutine-dummy-timing-guard", &salt)
-        .expect("Argon2id dummy hash generation should never fail")
-        .to_string()
-});
 
 /// Optional peer IP extractor that works both under `into_make_service_with_connect_info`
 /// and in unit/integration `oneshot` tests where `ConnectInfo` is absent.
@@ -51,35 +39,21 @@ impl<S: Send + Sync> FromRequestParts<S> for PeerIp {
 }
 
 pub async fn hash_password(password: String) -> Result<String, ApiError> {
-    tokio::task::spawn_blocking(move || {
-        let salt = SaltString::generate(&mut ArgonOsRng);
-        Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
-            .map(|hash| hash.to_string())
-            .map_err(|err| ApiError::Internal(err.to_string().into()))
-    })
-    .await
-    .map_err(ApiError::internal)?
+    crypto::hash_password(password)
+        .await
+        .map_err(ApiError::internal)
 }
 
 pub async fn verify_password(password: String, password_hash: String) -> Result<bool, ApiError> {
-    tokio::task::spawn_blocking(move || {
-        let parsed = match PasswordHash::new(&password_hash) {
-            Ok(parsed) => parsed,
-            Err(_) => return Ok(false),
-        };
-        Ok(Argon2::default()
-            .verify_password(password.as_bytes(), &parsed)
-            .is_ok())
-    })
-    .await
-    .map_err(ApiError::internal)?
+    crypto::verify_password(password, password_hash)
+        .await
+        .map_err(ApiError::internal)
 }
 
 pub async fn verify_dummy_password(password: String) -> Result<(), ApiError> {
-    let dummy = DUMMY_PASSWORD_HASH.clone();
-    let _ = verify_password(password, dummy).await?;
-    Ok(())
+    crypto::verify_dummy_password(password)
+        .await
+        .map_err(ApiError::internal)
 }
 
 pub fn build_session_cookie(token: String, config: &AppConfig) -> Cookie<'static> {
