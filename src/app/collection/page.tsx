@@ -1,8 +1,8 @@
 "use client";
 
-import { PlantCollection } from "@/features/collection/PlantCollection";
-import { useSproutine } from "@/features/habits/SproutineProvider";
-import { messages } from "@/lib/i18n/en";
+import { PlantCollection } from "@/presentation/features/collection/PlantCollection";
+import { useSproutine } from "@/composition/SproutineProvider";
+import { messages } from "@/presentation/i18n/en";
 
 export default function CollectionPage() {
   const { status, data, today } = useSproutine();

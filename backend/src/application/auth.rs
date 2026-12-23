@@ -5,7 +5,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::application::models::UserDto;
-use crate::application::session::{SessionStore, issue_session};
+use crate::application::session::{IssuedSession, SessionStore, issue_session, prepare_session};
 use crate::domain::write_rules::{parse_timezone, validate_plant_id, validate_public_slug};
 
 pub const MIN_PASSWORD_LEN: usize = 8;
@@ -136,7 +136,6 @@ pub struct Registration {
     pub password_hash: String,
     pub timezone: String,
     pub now: DateTime<Utc>,
-    pub session_ttl_days: i64,
 }
 
 pub struct AuthenticatedAccount {
@@ -208,10 +207,13 @@ pub enum UpdateAccountError<E> {
 pub trait AccountRepository: Sync {
     type Error;
 
-    fn register(
+    fn register<F>(
         &self,
         input: Registration,
-    ) -> impl Future<Output = Result<String, RegisterAccountError<Self::Error>>> + Send;
+        build_session: F,
+    ) -> impl Future<Output = Result<String, RegisterAccountError<Self::Error>>> + Send
+    where
+        F: FnOnce() -> IssuedSession + Send;
     fn find_login_account(
         &self,
         email: &str,
@@ -251,16 +253,28 @@ where
         .map_err(AuthUseCaseError::Crypto)?;
     let user_id = Uuid::new_v4();
     let now = (services.now)();
+    let crypto = services.crypto;
+    let session_ttl_days = services.session_ttl_days;
     let token = services
         .accounts
-        .register(Registration {
-            user_id,
-            email: email.clone(),
-            password_hash,
-            timezone: timezone.clone(),
-            now,
-            session_ttl_days: services.session_ttl_days,
-        })
+        .register(
+            Registration {
+                user_id,
+                email: email.clone(),
+                password_hash,
+                timezone: timezone.clone(),
+                now,
+            },
+            move || {
+                prepare_session(
+                    user_id,
+                    now,
+                    session_ttl_days,
+                    || crypto.generate_session_token(),
+                    |raw| crypto.hash_session_token(raw),
+                )
+            },
+        )
         .await
         .map_err(|error| match error {
             RegisterAccountError::EmailConflict => AuthUseCaseError::EmailConflict,
@@ -418,4 +432,350 @@ pub async fn update_account<R: AccountRepository>(
     )
     .await
     .map_err(UpdateAccountUseCaseError::Repository)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::convert::Infallible;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use chrono::Duration;
+
+    use super::*;
+    use crate::application::session::NewSession;
+
+    struct FakeCrypto {
+        generated_tokens: AtomicUsize,
+        dummy_verifications: AtomicUsize,
+    }
+
+    impl FakeCrypto {
+        fn new() -> Self {
+            Self {
+                generated_tokens: AtomicUsize::new(0),
+                dummy_verifications: AtomicUsize::new(0),
+            }
+        }
+    }
+
+    impl AuthCrypto for FakeCrypto {
+        type Error = Infallible;
+
+        async fn hash_password(&self, password: String) -> Result<String, Self::Error> {
+            Ok(format!("argon2:{password}"))
+        }
+
+        async fn verify_password(
+            &self,
+            password: String,
+            password_hash: String,
+        ) -> Result<bool, Self::Error> {
+            Ok(password_hash == format!("argon2:{password}"))
+        }
+
+        async fn verify_dummy_password(&self, _password: String) -> Result<(), Self::Error> {
+            self.dummy_verifications.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        fn generate_session_token(&self) -> String {
+            let n = self.generated_tokens.fetch_add(1, Ordering::SeqCst) + 1;
+            format!("raw-token-{n}")
+        }
+
+        fn hash_session_token(&self, token: &str) -> String {
+            format!("sha256:{token}")
+        }
+    }
+
+    struct FakeSessionStore {
+        prune_calls: AtomicUsize,
+        inserted: Mutex<Vec<NewSession>>,
+    }
+
+    impl FakeSessionStore {
+        fn new() -> Self {
+            Self {
+                prune_calls: AtomicUsize::new(0),
+                inserted: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl SessionStore for FakeSessionStore {
+        type Error = Infallible;
+
+        async fn prune(&self, _now: DateTime<Utc>) -> Result<(), Self::Error> {
+            self.prune_calls.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        async fn insert(
+            &self,
+            user_id: Uuid,
+            token_hash: String,
+            expires_at: DateTime<Utc>,
+            now: DateTime<Utc>,
+        ) -> Result<(), Self::Error> {
+            self.inserted.lock().unwrap().push(NewSession {
+                user_id,
+                token_hash,
+                expires_at,
+                created_at: now,
+            });
+            Ok(())
+        }
+
+        async fn find(
+            &self,
+            _token_hash: &str,
+            _now: DateTime<Utc>,
+        ) -> Result<Option<AuthUser>, Self::Error> {
+            Ok(None)
+        }
+
+        async fn delete(&self, _token_hash: &str) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    struct FakeAccountRepo {
+        fail_session_insert: bool,
+        committed_users: Mutex<Vec<LoginAccount>>,
+        committed_sessions: Mutex<Vec<NewSession>>,
+    }
+
+    impl FakeAccountRepo {
+        fn new(fail_session_insert: bool) -> Self {
+            Self {
+                fail_session_insert,
+                committed_users: Mutex::new(Vec::new()),
+                committed_sessions: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl AccountRepository for FakeAccountRepo {
+        type Error = &'static str;
+
+        async fn register<F>(
+            &self,
+            input: Registration,
+            build_session: F,
+        ) -> Result<String, RegisterAccountError<Self::Error>>
+        where
+            F: FnOnce() -> IssuedSession + Send,
+        {
+            if self
+                .committed_users
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|entry| entry.user.email == input.email)
+            {
+                return Err(RegisterAccountError::EmailConflict);
+            }
+            let issued = build_session();
+            if self.fail_session_insert {
+                return Err(RegisterAccountError::Storage("session insert failed"));
+            }
+            self.committed_users.lock().unwrap().push(LoginAccount {
+                password_hash: input.password_hash,
+                user: UserDto {
+                    id: input.user_id,
+                    email: input.email,
+                    timezone: input.timezone,
+                    seen_unlocks: Vec::new(),
+                    is_public: false,
+                    public_slug: None,
+                    created_at: input.now,
+                },
+            });
+            self.committed_sessions.lock().unwrap().push(issued.record);
+            Ok(issued.raw_token)
+        }
+
+        async fn find_login_account(
+            &self,
+            email: &str,
+        ) -> Result<Option<LoginAccount>, Self::Error> {
+            Ok(self
+                .committed_users
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|entry| entry.user.email == email)
+                .map(|entry| LoginAccount {
+                    password_hash: entry.password_hash.clone(),
+                    user: entry.user.clone(),
+                }))
+        }
+
+        async fn update_account(
+            &self,
+            _user_id: Uuid,
+            _patch: UpdateAccountPatch,
+        ) -> Result<UserDto, UpdateAccountError<Self::Error>> {
+            Err(UpdateAccountError::Unauthorized)
+        }
+    }
+
+    #[tokio::test]
+    async fn register_account_issues_session_via_application_policy_and_prunes_after_commit() {
+        let now: DateTime<Utc> = "2026-03-10T10:00:00Z".parse().expect("valid timestamp");
+        let accounts = FakeAccountRepo::new(false);
+        let crypto = FakeCrypto::new();
+        let sessions = FakeSessionStore::new();
+
+        let created = register_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 30,
+            },
+            RegisterRequest {
+                email: "Alice@Example.com".to_string(),
+                password: "strong-password-123".to_string(),
+                timezone: Some("Asia/Jakarta".to_string()),
+            },
+        )
+        .await;
+
+        let created = match created {
+            Ok(account) => account,
+            Err(_) => panic!("registration should succeed"),
+        };
+        assert_eq!(created.token, "raw-token-1");
+        assert_eq!(created.user.email, "alice@example.com");
+        assert_eq!(created.user.timezone, "Asia/Jakarta");
+        assert_eq!(sessions.prune_calls.load(Ordering::SeqCst), 1);
+
+        let stored_sessions = accounts.committed_sessions.lock().unwrap();
+        assert_eq!(stored_sessions.len(), 1);
+        assert_eq!(stored_sessions[0].user_id, created.user.id);
+        assert_eq!(stored_sessions[0].token_hash, "sha256:raw-token-1");
+        assert_eq!(stored_sessions[0].expires_at, now + Duration::days(30));
+
+        // Duplicate email returns EmailConflict without generating a new session token or pruning
+        let dup = register_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 30,
+            },
+            RegisterRequest {
+                email: "alice@example.com".to_string(),
+                password: "another-strong-password".to_string(),
+                timezone: None,
+            },
+        )
+        .await;
+
+        assert!(matches!(dup, Err(AuthUseCaseError::EmailConflict)));
+        assert_eq!(crypto.generated_tokens.load(Ordering::SeqCst), 1);
+        assert_eq!(sessions.prune_calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn register_account_propagates_session_storage_failure_without_committing_or_pruning() {
+        let now: DateTime<Utc> = "2026-03-10T10:00:00Z".parse().expect("valid timestamp");
+        let accounts = FakeAccountRepo::new(true);
+        let crypto = FakeCrypto::new();
+        let sessions = FakeSessionStore::new();
+
+        let result = register_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 30,
+            },
+            RegisterRequest {
+                email: "rollback@example.com".to_string(),
+                password: "strong-password-123".to_string(),
+                timezone: None,
+            },
+        )
+        .await;
+
+        assert!(matches!(
+            result,
+            Err(AuthUseCaseError::Repository("session insert failed"))
+        ));
+        assert!(accounts.committed_users.lock().unwrap().is_empty());
+        assert_eq!(sessions.prune_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn login_account_verifies_password_runs_timing_guard_and_issues_session() {
+        let now: DateTime<Utc> = "2026-03-10T10:00:00Z".parse().expect("valid timestamp");
+        let accounts = FakeAccountRepo::new(false);
+        let crypto = FakeCrypto::new();
+        let sessions = FakeSessionStore::new();
+
+        let _ = register_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 30,
+            },
+            RegisterRequest {
+                email: "alice@example.com".to_string(),
+                password: "strong-password-123".to_string(),
+                timezone: Some("UTC".to_string()),
+            },
+        )
+        .await;
+
+        let unknown = login_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 30,
+            },
+            LoginRequest {
+                email: "missing@example.com".to_string(),
+                password: "strong-password-123".to_string(),
+            },
+            |_| Ok(()),
+        )
+        .await;
+        assert!(matches!(unknown, Err(AuthUseCaseError::Unauthorized)));
+        assert_eq!(crypto.dummy_verifications.load(Ordering::SeqCst), 1);
+
+        let logged_in = login_account(
+            AuthServices {
+                accounts: &accounts,
+                crypto: &crypto,
+                sessions: &sessions,
+                now: || now,
+                session_ttl_days: 14,
+            },
+            LoginRequest {
+                email: "ALICE@example.com".to_string(),
+                password: "strong-password-123".to_string(),
+            },
+            |_| Ok(()),
+        )
+        .await;
+        let logged_in = match logged_in {
+            Ok(account) => account,
+            Err(_) => panic!("valid credentials should succeed"),
+        };
+        assert_eq!(logged_in.token, "raw-token-2");
+        let inserted = sessions.inserted.lock().unwrap();
+        assert_eq!(inserted.len(), 1);
+        assert_eq!(inserted[0].token_hash, "sha256:raw-token-2");
+        assert_eq!(inserted[0].expires_at, now + Duration::days(14));
+    }
 }

@@ -1,5 +1,4 @@
 use argon2::password_hash::rand_core::{OsRng, RngCore};
-use chrono::{DateTime, Duration, Utc};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
@@ -8,7 +7,8 @@ use crate::application::auth::{
     UpdateAccountError, UpdateAccountPatch, resolve_public_settings,
 };
 use crate::application::models::UserDto;
-use crate::infrastructure::{crypto, session};
+use crate::application::session::IssuedSession;
+use crate::infrastructure::session;
 
 pub struct PgAccountRepository {
     pool: PgPool,
@@ -19,15 +19,14 @@ impl PgAccountRepository {
         Self { pool }
     }
 
-    async fn register_in_db(
+    async fn register_in_db<F>(
         &self,
-        user_id: Uuid,
-        email: &str,
-        password_hash: &str,
-        timezone: &str,
-        now: DateTime<Utc>,
-        session_ttl_days: i64,
-    ) -> Result<String, RegisterAccountError<sqlx::Error>> {
+        input: Registration,
+        build_session: F,
+    ) -> Result<String, RegisterAccountError<sqlx::Error>>
+    where
+        F: FnOnce() -> IssuedSession + Send,
+    {
         let mut tx = self
             .pool
             .begin()
@@ -37,12 +36,12 @@ impl PgAccountRepository {
             "INSERT INTO users (id, email, password_hash, timezone, seen_unlocks, created_at)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
-        .bind(user_id)
-        .bind(email)
-        .bind(password_hash)
-        .bind(timezone)
+        .bind(input.user_id)
+        .bind(&input.email)
+        .bind(&input.password_hash)
+        .bind(&input.timezone)
         .bind(Vec::<String>::new())
-        .bind(now)
+        .bind(input.now)
         .execute(&mut *tx)
         .await;
         if let Err(error) = insert_result {
@@ -54,18 +53,18 @@ impl PgAccountRepository {
             return Err(RegisterAccountError::Storage(error));
         }
 
-        let raw_token = crypto::generate_session_token();
+        let issued = build_session();
         session::insert_session(
             &mut *tx,
-            user_id,
-            crypto::hash_session_token(&raw_token),
-            now + Duration::days(session_ttl_days),
-            now,
+            issued.record.user_id,
+            issued.record.token_hash,
+            issued.record.expires_at,
+            issued.record.created_at,
         )
         .await
         .map_err(RegisterAccountError::Storage)?;
         tx.commit().await.map_err(RegisterAccountError::Storage)?;
-        Ok(raw_token)
+        Ok(issued.raw_token)
     }
 
     async fn find_login_account_in_db(
@@ -102,19 +101,15 @@ impl PgAccountRepository {
 impl AccountRepository for PgAccountRepository {
     type Error = sqlx::Error;
 
-    async fn register(
+    async fn register<F>(
         &self,
         input: Registration,
-    ) -> Result<String, RegisterAccountError<Self::Error>> {
-        self.register_in_db(
-            input.user_id,
-            &input.email,
-            &input.password_hash,
-            &input.timezone,
-            input.now,
-            input.session_ttl_days,
-        )
-        .await
+        build_session: F,
+    ) -> Result<String, RegisterAccountError<Self::Error>>
+    where
+        F: FnOnce() -> IssuedSession + Send,
+    {
+        self.register_in_db(input, build_session).await
     }
 
     async fn find_login_account(&self, email: &str) -> Result<Option<LoginAccount>, Self::Error> {

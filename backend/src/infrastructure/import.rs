@@ -1,12 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use sqlx::types::Json as SqlxJson;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
-use crate::application::import::{
-    ImportRepository, ImportResult, ValidatedImport, merge_seen_unlocks, scoped_import_habit_id,
-};
+use crate::application::import::{ImportPlan, ImportRepository, ImportResult, merge_seen_unlocks};
 use crate::application::models::{CompletionDto, HabitDto, UserDto};
 use crate::infrastructure::models::HabitRow;
 
@@ -23,11 +21,10 @@ impl PgImportRepository {
 impl ImportRepository for PgImportRepository {
     type Error = sqlx::Error;
 
-    async fn import(
-        &self,
-        user_id: Uuid,
-        data: ValidatedImport,
-    ) -> Result<ImportResult, Self::Error> {
+    async fn import<F>(&self, user_id: Uuid, build_plan: F) -> Result<ImportResult, Self::Error>
+    where
+        F: FnOnce(&HashSet<Uuid>) -> ImportPlan + Send,
+    {
         let mut tx = self.pool.begin().await?;
 
         // Recognize cloud-created UUIDv4 habits in a re-imported cloud backup.
@@ -39,23 +36,17 @@ impl ImportRepository for PgImportRepository {
                 .into_iter()
                 .collect();
 
-        let mut habit_id_map = HashMap::with_capacity(data.habits.len());
+        let plan = build_plan(&existing_habit_ids);
         let mut imported_habits = 0u64;
         let mut imported_completions = 0u64;
 
-        for habit in data.habits {
-            let mapped_id = match Uuid::parse_str(&habit.raw_id) {
-                Ok(parsed) if existing_habit_ids.contains(&parsed) => parsed,
-                _ => scoped_import_habit_id(user_id, &habit.raw_id),
-            };
-            habit_id_map.insert(habit.raw_id, mapped_id);
-
+        for habit in plan.habits {
             let result = sqlx::query(
                 "INSERT INTO habits (id, user_id, name, plant_id, schedule, start_date, archived_at, created_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                  ON CONFLICT (id) DO NOTHING",
             )
-            .bind(mapped_id)
+            .bind(habit.id)
             .bind(user_id)
             .bind(habit.name)
             .bind(habit.plant_id)
@@ -69,18 +60,14 @@ impl ImportRepository for PgImportRepository {
             imported_habits += result.rows_affected();
         }
 
-        for completion in data.completions {
-            let Some(&mapped_habit_id) = habit_id_map.get(&completion.raw_habit_id) else {
-                continue;
-            };
-
+        for completion in plan.completions {
             let result = sqlx::query(
                 "INSERT INTO completions (id, habit_id, user_id, date, created_at)
                  VALUES ($1, $2, $3, $4, $5)
                  ON CONFLICT (habit_id, date) DO NOTHING",
             )
             .bind(Uuid::new_v4())
-            .bind(mapped_habit_id)
+            .bind(completion.habit_id)
             .bind(user_id)
             .bind(completion.date)
             .bind(completion.created_at)
@@ -95,7 +82,7 @@ impl ImportRepository for PgImportRepository {
                 .bind(user_id)
                 .fetch_one(&mut *tx)
                 .await?;
-        let merged_unlocks = merge_seen_unlocks(current_unlocks, data.extra_seen_unlocks);
+        let merged_unlocks = merge_seen_unlocks(current_unlocks, plan.extra_seen_unlocks);
 
         let user_row = sqlx::query(
             "UPDATE users
@@ -104,7 +91,7 @@ impl ImportRepository for PgImportRepository {
              WHERE id = $3
              RETURNING id, email, timezone, seen_unlocks, is_public, public_slug, created_at",
         )
-        .bind(data.patch_timezone)
+        .bind(plan.patch_timezone)
         .bind(&merged_unlocks)
         .bind(user_id)
         .fetch_one(&mut *tx)

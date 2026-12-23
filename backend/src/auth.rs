@@ -3,11 +3,13 @@ use std::net::{IpAddr, SocketAddr};
 use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
-use crate::application::session::{SessionStore, authenticate_session, issue_session};
+use crate::application::session::{
+    SessionStore, authenticate_session, issue_session, prepare_session,
+};
 use crate::config::AppConfig;
 use crate::error::ApiError;
 use crate::infrastructure::{crypto, session};
@@ -85,13 +87,24 @@ pub async fn create_session_in<'e, E>(
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let raw_token = generate_session_token();
-    let token_hash = hash_session_token(&raw_token);
-    let expires_at = now + Duration::days(session_ttl_days);
+    let issued = prepare_session(
+        user_id,
+        now,
+        session_ttl_days,
+        generate_session_token,
+        hash_session_token,
+    );
 
-    session::insert_session(executor, user_id, token_hash, expires_at, now).await?;
+    session::insert_session(
+        executor,
+        issued.record.user_id,
+        issued.record.token_hash,
+        issued.record.expires_at,
+        issued.record.created_at,
+    )
+    .await?;
 
-    Ok(raw_token)
+    Ok(issued.raw_token)
 }
 
 pub async fn prune_expired_sessions(state: &AppState) -> Result<(), ApiError> {

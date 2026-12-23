@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPlantById } from "@/data/plants";
-import { Plant } from "@/features/garden/Plant";
-import { toLocalDate } from "@/lib/date";
-import { calculatePlantCondition } from "@/lib/domain/condition";
-import { calculateGrowthProgress } from "@/lib/domain/growth";
-import { calculateCurrentStreak, calculateLongestStreak } from "@/lib/domain/streak";
-import { CONDITION_LABELS, messages, STAGE_LABELS } from "@/lib/i18n/en";
-import { fetchPublicGardenBySlug } from "@/lib/public-garden";
+import { Plant } from "@/presentation/features/garden/Plant";
+import { toLocalDate } from "@/shared/date";
+import { calculatePlantCondition } from "@/domain/condition";
+import { calculateGrowthProgress } from "@/domain/growth";
+import { getPlantSpeciesById } from "@/domain/plants";
+import { calculateCurrentStreak, calculateLongestStreak } from "@/domain/streak";
+import {
+  CONDITION_LABELS,
+  messages,
+  PLANT_NAMES,
+  STAGE_LABELS,
+} from "@/presentation/i18n/en";
+import { fetchPublicGardenBySlug } from "@/composition/public-garden";
 
 export const dynamic = "force-dynamic";
 
@@ -125,7 +130,8 @@ export default async function PublicGardenPage({ params }: PublicGardenPageProps
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {garden.habits.map((habit) => {
-              const plant = getPlantById(habit.plantId);
+              const plant = getPlantSpeciesById(habit.plantId);
+              const plantName = PLANT_NAMES[habit.plantId];
               const growth = calculateGrowthProgress(
                 habit,
                 garden.completions,
@@ -149,7 +155,7 @@ export default async function PublicGardenPage({ params }: PublicGardenPageProps
                   <h2 className="mt-2 line-clamp-2 w-full min-w-0 break-words text-base font-semibold text-[var(--ink-primary)]">
                     {habit.name}
                   </h2>
-                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{plant.name}</p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{plantName}</p>
                   <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-xs">
                     <span className="rounded-full bg-[var(--surface-badge-stage)] px-2.5 py-0.5 font-medium text-[var(--ink-secondary)]">
                       {STAGE_LABELS[growth.stage]}

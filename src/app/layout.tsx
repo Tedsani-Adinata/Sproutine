@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/AppShell";
-import { PwaRegistrar } from "@/components/PwaRegistrar";
-import { SproutineProvider } from "@/features/habits/SproutineProvider";
+import { AppShell } from "@/presentation/components/AppShell";
+import { PwaRegistrar } from "@/presentation/components/PwaRegistrar";
+import { SproutineProvider } from "@/composition/SproutineProvider";
 import "./globals.css";
 
 function resolveAppOrigin(): string {

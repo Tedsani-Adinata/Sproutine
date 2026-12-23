@@ -1,18 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/Button";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Modal } from "@/components/Modal";
-import { getPlantById } from "@/data/plants";
-import { Plant } from "@/features/garden/Plant";
-import { HabitForm, type HabitFormValues } from "@/features/habits/HabitForm";
-import { useSproutine } from "@/features/habits/SproutineProvider";
-import { calculatePlantCondition } from "@/lib/domain/condition";
-import { calculateGrowthProgress } from "@/lib/domain/growth";
-import { calculateCurrentStreak, calculateLongestStreak } from "@/lib/domain/streak";
-import type { Habit } from "@/lib/domain/types";
-import { formatScheduleSummary, messages, STAGE_LABELS } from "@/lib/i18n/en";
+import { Button } from "@/presentation/components/Button";
+import { ConfirmDialog } from "@/presentation/components/ConfirmDialog";
+import { Modal } from "@/presentation/components/Modal";
+import { Plant } from "@/presentation/features/garden/Plant";
+import {
+  HabitForm,
+  type HabitFormValues,
+} from "@/presentation/features/habits/HabitForm";
+import { useSproutine } from "@/composition/SproutineProvider";
+import { calculatePlantCondition } from "@/domain/condition";
+import { calculateGrowthProgress } from "@/domain/growth";
+import { getPlantSpeciesById } from "@/domain/plants";
+import { calculateCurrentStreak, calculateLongestStreak } from "@/domain/streak";
+import type { Habit } from "@/domain/types";
+import {
+  formatScheduleSummary,
+  messages,
+  PLANT_NAMES,
+  STAGE_LABELS,
+} from "@/presentation/i18n/en";
 
 export default function HabitsPage() {
   const {
@@ -92,7 +100,8 @@ export default function HabitsPage() {
       ) : (
         <ul className="space-y-3">
           {activeHabits.map((habit) => {
-            const plant = getPlantById(habit.plantId);
+            const plant = getPlantSpeciesById(habit.plantId);
+            const plantName = PLANT_NAMES[habit.plantId];
             const growth = calculateGrowthProgress(
               habit,
               data.completions,
@@ -121,7 +130,7 @@ export default function HabitsPage() {
                       {habit.name}
                     </h2>
                     <p className="mt-0.5 text-xs tabular-nums text-[var(--ink-muted)]">
-                      {plant.name} · {formatScheduleSummary(habit.schedule)} ·{" "}
+                      {plantName} · {formatScheduleSummary(habit.schedule)} ·{" "}
                       {STAGE_LABELS[growth.stage]} (
                       {messages.habits.pointsLabel(growth.points)})
                     </p>

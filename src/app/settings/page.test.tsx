@@ -1,9 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppShell } from "@/components/AppShell";
-import { SproutineProvider } from "@/features/habits/SproutineProvider";
-import { LocalHabitRepository } from "@/lib/storage/local-repository";
+import { AppShell } from "@/presentation/components/AppShell";
+import { SproutineProvider } from "@/composition/SproutineProvider";
+import { createLocalHabitRepository } from "@/application/habits";
+import { LocalStorageHabitStore } from "@/infrastructure/storage/local-repository";
 import SettingsPage from "./page";
 
 vi.mock("next/navigation", () => ({
@@ -29,10 +30,12 @@ describe("SettingsPage theme controls", () => {
 
   it("switches between dark, light, and system themes and persists selection", async () => {
     const user = userEvent.setup();
-    const repo = new LocalHabitRepository({
-      storage: window.localStorage,
-      defaultTimezone: "Asia/Jakarta",
-    });
+    const repo = createLocalHabitRepository(
+      new LocalStorageHabitStore({
+        storage: window.localStorage,
+        defaultTimezone: "Asia/Jakarta",
+      }),
+    );
 
     render(
       <SproutineProvider repository={repo} todayOverride="2026-03-10">
@@ -107,10 +110,12 @@ describe("SettingsPage account and sync", () => {
 
   it("migrates local habits on registration and returns to local mode on sign out", async () => {
     const user = userEvent.setup();
-    const localRepo = new LocalHabitRepository({
-      storage: window.localStorage,
-      defaultTimezone: "Asia/Jakarta",
-    });
+    const localRepo = createLocalHabitRepository(
+      new LocalStorageHabitStore({
+        storage: window.localStorage,
+        defaultTimezone: "Asia/Jakarta",
+      }),
+    );
     const localHabit = await localRepo.createHabit(
       {
         name: "Drink water",

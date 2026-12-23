@@ -1,16 +1,16 @@
 "use client";
 
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Button } from "@/components/Button";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { usePwaInstall } from "@/components/PwaRegistrar";
-import { useSproutine } from "@/features/habits/SproutineProvider";
-import { ReminderSettingsSection } from "@/features/reminders/ReminderSettingsSection";
-import { ShareGardenSection } from "@/features/share/ShareGardenSection";
-import { isValidTimezone } from "@/lib/date";
-import type { ThemePreference } from "@/lib/domain/types";
-import { downloadTextFile } from "@/lib/download";
-import { messages, THEME_LABELS } from "@/lib/i18n/en";
+import { Button } from "@/presentation/components/Button";
+import { ConfirmDialog } from "@/presentation/components/ConfirmDialog";
+import { usePwaInstall } from "@/presentation/components/PwaRegistrar";
+import { useSproutine } from "@/composition/SproutineProvider";
+import { ReminderSettingsSection } from "@/presentation/features/reminders/ReminderSettingsSection";
+import { ShareGardenSection } from "@/presentation/features/share/ShareGardenSection";
+import { isValidTimezone } from "@/shared/date";
+import type { ThemePreference } from "@/domain/types";
+import { downloadTextFile } from "@/composition/download";
+import { messages, THEME_LABELS } from "@/presentation/i18n/en";
 
 const THEME_OPTIONS: readonly ThemePreference[] = ["system", "light", "dark"];
 

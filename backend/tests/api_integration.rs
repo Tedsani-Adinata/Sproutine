@@ -8,8 +8,11 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+use sproutine_backend::application::auth::{AccountRepository, RegisterAccountError, Registration};
+use sproutine_backend::application::session::prepare_session;
 use sproutine_backend::build_router;
 use sproutine_backend::config::AppConfig;
+use sproutine_backend::infrastructure::account::PgAccountRepository;
 use sproutine_backend::state::{AppState, FixedClock};
 
 fn make_app(pool: PgPool, fixed_utc: &str, rate_limit_max: usize) -> axum::Router {
@@ -870,4 +873,63 @@ async fn public_garden_opt_in_privacy_slug_uniqueness_and_opt_out(pool: PgPool) 
     )
     .await;
     assert_eq!(limited_status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn registration_rolls_back_user_insert_when_session_persistence_fails(pool: PgPool) {
+    let repo = PgAccountRepository::new(pool.clone());
+    let now: DateTime<Utc> = "2026-03-10T10:00:00Z".parse().expect("valid timestamp");
+    let first_user_id = uuid::Uuid::new_v4();
+
+    let first = repo
+        .register(
+            Registration {
+                user_id: first_user_id,
+                email: "first@example.com".to_string(),
+                password_hash: "hash-1".to_string(),
+                timezone: "UTC".to_string(),
+                now,
+            },
+            || {
+                prepare_session(
+                    first_user_id,
+                    now,
+                    30,
+                    || "colliding-token".to_string(),
+                    |raw| format!("fixed-hash:{raw}"),
+                )
+            },
+        )
+        .await;
+    assert!(first.is_ok());
+
+    let second_user_id = uuid::Uuid::new_v4();
+    let failed = repo
+        .register(
+            Registration {
+                user_id: second_user_id,
+                email: "rolled-back@example.com".to_string(),
+                password_hash: "hash-2".to_string(),
+                timezone: "UTC".to_string(),
+                now,
+            },
+            || {
+                prepare_session(
+                    second_user_id,
+                    now,
+                    30,
+                    || "colliding-token".to_string(),
+                    |raw| format!("fixed-hash:{raw}"),
+                )
+            },
+        )
+        .await;
+    assert!(matches!(failed, Err(RegisterAccountError::Storage(_))));
+
+    let persisted_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE email = $1")
+        .bind("rolled-back@example.com")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(persisted_count, 0);
 }

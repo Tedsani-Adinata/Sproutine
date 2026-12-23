@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { SproutineProvider } from "@/features/habits/SproutineProvider";
-import { LocalHabitRepository } from "@/lib/storage/local-repository";
+import { SproutineProvider } from "@/composition/SproutineProvider";
+import { createLocalHabitRepository } from "@/application/habits";
+import { LocalStorageHabitStore } from "@/infrastructure/storage/local-repository";
 import HomePage from "./page";
 
 describe("HomePage integration", () => {
@@ -12,10 +13,12 @@ describe("HomePage integration", () => {
 
   it("shows onboarding templates when empty and plants a habit on click", async () => {
     const user = userEvent.setup();
-    const repo = new LocalHabitRepository({
-      storage: window.localStorage,
-      defaultTimezone: "Asia/Jakarta",
-    });
+    const repo = createLocalHabitRepository(
+      new LocalStorageHabitStore({
+        storage: window.localStorage,
+        defaultTimezone: "Asia/Jakarta",
+      }),
+    );
 
     render(
       <SproutineProvider repository={repo} todayOverride="2026-03-10">

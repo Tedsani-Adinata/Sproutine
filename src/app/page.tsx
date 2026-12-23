@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/components/Modal";
-import { Garden } from "@/features/garden/Garden";
-import { DailyChecklist } from "@/features/habits/DailyChecklist";
-import { HabitForm, type HabitFormValues } from "@/features/habits/HabitForm";
-import { OnboardingEmptyState } from "@/features/habits/OnboardingEmptyState";
-import { useSproutine } from "@/features/habits/SproutineProvider";
-import { messages, type StarterTemplate } from "@/lib/i18n/en";
+import { Modal } from "@/presentation/components/Modal";
+import { Garden } from "@/presentation/features/garden/Garden";
+import { DailyChecklist } from "@/presentation/features/habits/DailyChecklist";
+import {
+  HabitForm,
+  type HabitFormValues,
+} from "@/presentation/features/habits/HabitForm";
+import { OnboardingEmptyState } from "@/presentation/features/habits/OnboardingEmptyState";
+import { useSproutine } from "@/composition/SproutineProvider";
+import { messages, type StarterTemplate } from "@/presentation/i18n/en";
 
 export default function HomePage() {
   const {

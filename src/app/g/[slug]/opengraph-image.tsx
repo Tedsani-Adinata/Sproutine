@@ -2,9 +2,9 @@ import { ImageResponse } from "next/og";
 import {
   buildGardenCardPayload,
   renderGardenCardElement,
-} from "@/features/share/garden-card";
-import { toLocalDate } from "@/lib/date";
-import { fetchPublicGardenBySlug } from "@/lib/public-garden";
+} from "@/presentation/features/share/garden-card";
+import { toLocalDate } from "@/shared/date";
+import { fetchPublicGardenBySlug } from "@/composition/public-garden";
 
 export const dynamic = "force-dynamic";
 export const alt = "Sproutine Virtual Garden";

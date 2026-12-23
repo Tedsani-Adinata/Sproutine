@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import {
   gardenCardPayloadSchema,
   renderGardenCardElement,
-} from "@/features/share/garden-card";
+} from "@/presentation/features/share/garden-card";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 

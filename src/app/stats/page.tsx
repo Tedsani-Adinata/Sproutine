@@ -1,8 +1,8 @@
 "use client";
 
-import { useSproutine } from "@/features/habits/SproutineProvider";
-import { StatsOverview } from "@/features/stats/StatsOverview";
-import { messages } from "@/lib/i18n/en";
+import { useSproutine } from "@/composition/SproutineProvider";
+import { StatsOverview } from "@/presentation/features/stats/StatsOverview";
+import { messages } from "@/presentation/i18n/en";
 
 export default function StatsPage() {
   const { status, data, today } = useSproutine();
