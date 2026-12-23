@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Sproutine potted sunflower emblem">
+  <defs>
+    <linearGradient id="tile-bg-dark" x1="128" y1="8" x2="128" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e3024" />
+      <stop offset="100%" stop-color="#131f17" />
+    </linearGradient>
+    <radialGradient id="sun-glow-dark" cx="128" cy="82" r="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3c13a" stop-opacity="0.2" />
+      <stop offset="55%" stop-color="#f3c13a" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#131f17" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="petal-front-dark" x1="128" y1="35" x2="128" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbd55c" />
+      <stop offset="100%" stop-color="#eba91e" />
+    </linearGradient>
+    <linearGradient id="petal-back-dark" x1="128" y1="37" x2="128" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e9b22d" />
+      <stop offset="100%" stop-color="#c98512" />
+    </linearGradient>
+    <radialGradient id="center-disc-dark" cx="122" cy="73" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7c4e26" />
+      <stop offset="65%" stop-color="#5a3617" />
+      <stop offset="100%" stop-color="#3f240e" />
+    </radialGradient>
+    <linearGradient id="leaf-left-dark" x1="72" y1="125" x2="126" y2="149" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#75be6d" />
+      <stop offset="100%" stop-color="#428549" />
+    </linearGradient>
+    <linearGradient id="leaf-right-dark" x1="184" y1="118" x2="127" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#83cc7a" />
+      <stop offset="100%" stop-color="#4a8f50" />
+    </linearGradient>
+    <linearGradient id="pot-body-dark" x1="84" y1="192" x2="172" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d78c64" />
+      <stop offset="48%" stop-color="#c4754d" />
+      <stop offset="100%" stop-color="#9e5634" />
+    </linearGradient>
+    <linearGradient id="pot-rim-dark" x1="76" y1="169" x2="180" y2="169" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e39a72" />
+      <stop offset="50%" stop-color="#cd7f57" />
+      <stop offset="100%" stop-color="#aa603d" />
+    </linearGradient>
+  </defs>
+
+  <!-- Botanical tile matched to Sproutine dark meadow surface -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tile-bg-dark)" stroke="#35533e" stroke-width="2" />
+  <circle cx="128" cy="82" r="74" fill="url(#sun-glow-dark)" />
+
+  <!-- Ground shadow under terracotta pot -->
+  <ellipse cx="128" cy="218" rx="48" ry="7.5" fill="#080e0a" opacity="0.6" />
+
+  <!-- Soil dome -->
+  <ellipse cx="128" cy="162" rx="41" ry="9" fill="#634530" />
+  <ellipse cx="128" cy="160.5" rx="31" ry="5" fill="#77553c" opacity="0.55" />
+
+  <!-- Curved living stem -->
+  <path d="M128 162 C125 140 125 112 128 79" fill="none" stroke="#468a4d" stroke-width="9" stroke-linecap="round" />
+  <path d="M126.2 160 C123.5 140 123.5 113 126.2 84" fill="none" stroke="#6db86a" stroke-width="2.2" stroke-linecap="round" opacity="0.5" />
+
+  <!-- Sculpted botanical leaves with midrib veins -->
+  <path d="M126 145 C111 128 89 121 72 127 C82 146 105 155 126 145 Z" fill="url(#leaf-left-dark)" />
+  <path d="M123 144 C108 139 92 133 79 129" fill="none" stroke="#a6df9e" stroke-width="2" stroke-linecap="round" opacity="0.45" />
+
+  <path d="M127 140 C142 122 166 114 184 120 C174 139 149 149 127 140 Z" fill="url(#leaf-right-dark)" />
+  <path d="M130 139 C146 133 163 126 177 122" fill="none" stroke="#b3e8ac" stroke-width="2" stroke-linecap="round" opacity="0.45" />
+
+  <!-- Terracotta pot body and lip -->
+  <path d="M84 174 L96 210 Q98 216 106 216 L150 216 Q158 216 160 210 L172 174 Z" fill="url(#pot-body-dark)" />
+  <path d="M84 174 L172 174 L170 181 L86 181 Z" fill="#592c17" opacity="0.24" />
+  <path d="M98 185 L103 208" fill="none" stroke="#f7cdb4" stroke-width="3" stroke-linecap="round" opacity="0.22" />
+  <rect x="76" y="161" width="104" height="16" rx="8" fill="url(#pot-rim-dark)" />
+  <rect x="83" y="164" width="90" height="3" rx="1.5" fill="#fff4ea" opacity="0.28" />
+
+  <!-- Sunflower back petals (6) -->
+  <g fill="url(#petal-back-dark)">
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(30 128 79)" />
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(90 128 79)" />
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(150 128 79)" />
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(210 128 79)" />
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(270 128 79)" />
+    <path d="M128 63 C119.5 55 119.5 43 128 36 C136.5 43 136.5 55 128 63 Z" transform="rotate(330 128 79)" />
+  </g>
+
+  <!-- Sunflower front petals (6) -->
+  <g fill="url(#petal-front-dark)">
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" />
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" transform="rotate(60 128 79)" />
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" transform="rotate(120 128 79)" />
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" transform="rotate(180 128 79)" />
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" transform="rotate(240 128 79)" />
+    <path d="M128 63 C119 55 119 42 128 34 C137 42 137 55 128 63 Z" transform="rotate(300 128 79)" />
+  </g>
+
+  <!-- Seed disc center -->
+  <circle cx="128" cy="79" r="20.5" fill="url(#center-disc-dark)" />
+  <circle cx="128" cy="79" r="15.5" fill="none" stroke="#9b6839" stroke-width="1.5" opacity="0.5" />
+  <g fill="#ba824c" opacity="0.8">
+    <circle cx="128" cy="79" r="2.2" />
+    <circle cx="128" cy="68.5" r="1.9" />
+    <circle cx="135.4" cy="71.6" r="1.9" />
+    <circle cx="138.5" cy="79" r="1.9" />
+    <circle cx="135.4" cy="86.4" r="1.9" />
+    <circle cx="128" cy="89.5" r="1.9" />
+    <circle cx="120.6" cy="86.4" r="1.9" />
+    <circle cx="117.5" cy="79" r="1.9" />
+    <circle cx="120.6" cy="71.6" r="1.9" />
+  </g>
+</svg>
